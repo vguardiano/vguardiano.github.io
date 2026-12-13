@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PETI · três modelos de site</title>
+<title>PETI · Galeria de protótipos</title>
 <script>
 /* Mesmo tema dos modelos: começa pelo sistema e lembra a escolha. */
 (function () {
@@ -38,21 +38,38 @@ h1{font:600 clamp(28px,4vw,38px)/1.15 var(--serifa);margin:0 0 10px}
 .modelo .ir{margin-top:auto;font-weight:600;color:var(--c)}
 :root[data-tema=escuro] .m1{--c:#5cc0c6}:root[data-tema=escuro] .m2{--c:#8fb0e6}:root[data-tema=escuro] .m3{--c:#e59a55}
 .m1{--c:#0b5d63}.m2{--c:#24477a}.m3{--c:#b05a12}
+.m4{--c:#315a3e}.m5{--c:#604397}
+:root[data-tema=escuro] .m4{--c:#b1df9a}:root[data-tema=escuro] .m5{--c:#cbb6f9}
+.modelos-novos{grid-template-columns:repeat(2,minmax(0,1fr))}
 table{width:100%;border-collapse:collapse;background:var(--fundo);border:1px solid var(--linha);font-size:15px;margin-top:8px}
 th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--linha);vertical-align:top}
 th{font-size:13px;color:var(--suave);background:var(--papel)}
 h2.sec{font:600 22px var(--serifa);margin:40px 0 6px}
 .nota{color:var(--suave);font-size:14px;margin-top:28px}
 .rolar{overflow-x:auto}
-@media (max-width:900px){.modelos{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:720px){.modelos{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
 <header class="topo"><span class="marca">PETI.</span><button id="tema" type="button">Tema escuro</button></header>
 <main>
-  <h1>Três modelos para o mesmo PETI</h1>
-  <p class="intro">Os três modelos têm as mesmas telas, os mesmos dados fictícios e as mesmas notas para os devs, com o RF e a spec de cada ponto. O que muda é a forma de navegar e a quantidade de informação por tela. Nenhum salva nada e todos funcionam sem internet.</p>
+  <h1>Cinco modelos para o PETI</h1>
+  <p class="intro">Explore maneiras diferentes de estudar, ensinar e administrar a plataforma. Os modelos usam dados fictícios e funcionam sem internet. Nos modelos 4 e 5, você pode concluir tarefas, trocar de papel e acompanhar os efeitos na central de notificações.</p>
 
+  <div class="modelos modelos-novos">
+    <a class="modelo m4" href="modelo-4/index.html">
+      <span class="n">Modelo 4</span><h2>Próxima ação</h2>
+      <p>Uma fila pessoal mostra o que fazer primeiro, o que está em acompanhamento e o que já foi concluído.</p>
+      <span class="ir">Experimentar a fila →</span>
+    </a>
+    <a class="modelo m5" href="modelo-5/index.html">
+      <span class="n">Modelo 5</span><h2>Espaços de trabalho</h2>
+      <p>Entre pela disciplina ou trilha. A linha do tempo reúne datas, ações e materiais ligados àquele espaço.</p>
+      <span class="ir">Experimentar os espaços →</span>
+    </a>
+  </div>
+
+  <h2 class="sec">Modelos 1 a 3</h2>
   <div class="modelos">
     <a class="modelo m1" href="modelo-1/index.html#entrar">
       <span class="n">Modelo 1</span><h2>Menu lateral</h2>
@@ -74,7 +91,7 @@ h2.sec{font:600 22px var(--serifa);margin:40px 0 6px}
     </a>
   </div>
 
-  <h2 class="sec">Comparação rápida</h2>
+  <h2 class="sec">Comparação dos modelos 1 a 3</h2>
   <div class="rolar"><table>
     <thead><tr><th>Ponto</th><th>Modelo 1 · menu lateral</th><th>Modelo 2 · caderno</th><th>Modelo 3 · gestão compacta</th></tr></thead>
     <tbody>
@@ -86,7 +103,7 @@ h2.sec{font:600 22px var(--serifa);margin:40px 0 6px}
     </tbody>
   </table></div>
 
-  <p class="nota">Os modelos podem ser misturados: por exemplo, o modelo 2 (caderno) para o aluno e o professor e o modelo 3 para o admin e para a correção. Em qualquer tela, "Mostrar notas" marca o que muda em relação ao site atual. Protótipo visual: dados fictícios, nada é salvo.</p>
+  <p class="nota">Nos modelos 1 a 3, “Mostrar notas” indica a relação com os requisitos. Nos modelos 4 e 5, o botão “Todas as telas” mostra o que está disponível para o papel selecionado. Recarregar a demonstração restaura os exemplos.</p>
 </main>
 <script>
 (function () {
