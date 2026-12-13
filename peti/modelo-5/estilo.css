@@ -54,3 +54,13 @@
     .mapa { gap: 1rem; }
     .contagem { white-space: normal; text-align: center; }
 }
+
+:root { --login-fundo: #392456; --login-texto: #faf4ff; }
+.contexto.geral { --tonal: #ede3fb; --arte: #e2d3f3; }
+.espaco .indicadores { margin-top: 1rem; }
+.espaco .contexto { min-height: 150px; }
+.login-marca { color: #dfc7ff; }
+body[data-modelo="5"] #navegacao { gap: .1rem 1.2rem; }
+@media (max-width: 640px) {
+    .lado { grid-template-columns: minmax(0, 1fr); }
+}

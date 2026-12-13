@@ -43,3 +43,15 @@
     .grafismo { inset-inline-end: -7rem; opacity: .27; }
     .modo-fila button { font-size: .82rem; }
 }
+
+:root { --login-fundo: #173b31; --login-texto: #f5f9e9; }
+body[data-modelo="4"] #navegacao { gap: .1rem 1.2rem; }
+.fila-inferior { grid-template-columns: minmax(0, 1fr) minmax(14rem, 27%); }
+.fila-principal { min-width: 0; }
+.fila-principal .prioridade { min-height: 0; }
+.fila-principal .prioridade-conteudo { padding: clamp(1.05rem, 3.5vw, 2.05rem); }
+.fila-principal .prioridade h2 { font-size: clamp(1.55rem, 3.1vw, 2.55rem); }
+.fila-principal .prioridade + .modo-fila { margin-top: 1rem; }
+.fila-principal .grafismo { opacity: .38; }
+.login-marca { color: #d3f47a; }
+@media (max-width: 840px) { .fila-inferior { grid-template-columns: minmax(0, 1fr); } }

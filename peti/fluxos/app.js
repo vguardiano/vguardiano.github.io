@@ -1,7 +1,8 @@
 "use strict";
 
 (() => {
-    const { locais, papeis, tarefas, paginas, comuns } = window.PetiDemo;
+    const { locais, papeis, tarefas, paginas, comuns, jornada } = window.PetiDemo;
+    const { aulas, aulaPorTarefa, atalhos } = jornada;
     const modelo = document.body.dataset.modelo;
     const raiz = document.querySelector("#conteudo");
     const seletor = document.querySelector("#papel");
@@ -9,6 +10,7 @@
     const detalhe = dialogo.querySelector("#detalhe");
     const status = document.querySelector("#status");
     const avisoTopo = document.querySelector("#avisos-link");
+    const controlesTopo = document.querySelector(".controles-topo");
     const navegacao = document.querySelector("#navegacao");
     const modoVisualizacao = document.querySelector("#visualizacao");
     const historico = new Map();
@@ -24,20 +26,20 @@
     const caixas = Object.fromEntries(Object.keys(papeis).map((chave) => [chave, []]));
     caixas.admin.push({ titulo: "Aula sem abertura", mensagem: "Análise de algoritmos · a janela de abertura terminou.", pagina: "inicio", lida: false });
     caixas.aluno.push({ titulo: "Resultado disponível", mensagem: "Lógica de programação · abra o boletim para consultar.", pagina: "boletim", lida: false });
-    caixas.disciplina.push({ titulo: "Próxima aula", mensagem: "Princípio da indução · a janela de abertura está disponível.", pagina: "grade", lida: false });
-    caixas.avaliacoes.push({ titulo: "Resposta recebida", mensagem: "Jo enviou a resposta de Estratégias de demonstração.", pagina: "correcao", lida: false });
-    caixas.trilha.push({ titulo: "Tema pendente", mensagem: "Uma aula de Fundamentos 2027 está sem tema.", pagina: "grade", lida: false });
+    caixas.disciplina.push({ titulo: "Próxima aula", mensagem: "Princípio da indução · a janela de abertura está disponível.", pagina: "aula-inducao", lida: false });
+    caixas.avaliacoes.push({ titulo: "Resposta recebida", mensagem: "Jo enviou a resposta de Estratégias de demonstração.", pagina: "item-corrigir", lida: false });
+    caixas.trilha.push({ titulo: "Tema pendente", mensagem: "Uma aula de Fundamentos 2027 está sem tema.", pagina: "aula-inducao", lida: false });
     caixas.monitor.push({ titulo: "Oferta atribuída", mensagem: "Acompanhe Algoritmos no cenário de monitoria.", pagina: "oferta", lida: false });
 
     let papel = "aluno";
-    let local = papeis[papel].locais[0];
+    let local = modelo === "5" ? null : papeis[papel].locais[0];
     let filtro = "aberta";
     let acao;
     let retorno;
     let pedido;
     let entrega;
     let liberarEntrega;
-    let pagina = "inicio";
+    let pagina = "entrar";
     let temporizador;
     let visualizando = false;
 
@@ -45,16 +47,31 @@
         { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
     ));
 
+    const provas = window.PetiAvaliacoes({
+        seguro, link: linkTela, ir: (destino) => { location.hash = rota(destino); },
+        notificar: registrarAviso, avisar: registrarStatus,
+        renderizar: (seletorFoco) => {
+            renderizar();
+            raiz.querySelector(seletorFoco)?.focus();
+        },
+        aoEntregar: (prova) => {
+            if (prova.id === "demonstracao") historico.set("lista", { estado: "espera", mensagem: "Lista entregue. Acompanhe a correção." });
+        },
+    });
+
     function registrarStatus(mensagem) {
         clearTimeout(temporizador);
         status.textContent = mensagem;
+        status.dataset.papel = papel;
         status.hidden = false;
         temporizador = setTimeout(() => { status.hidden = true; }, 5000);
     }
 
     function listaAtual() {
         const lista = tarefas[papel];
-        return papel === "avaliacoes" ? [...lista, ...[pedido, entrega, liberarEntrega].filter(Boolean)] : lista;
+        if (papel === "avaliacoes") return [...provas.entregas(papel), ...lista, ...[pedido, entrega, liberarEntrega].filter(Boolean)];
+        if (papel === "admin") return [...provas.entregas(papel), ...lista];
+        return [...lista, ...provas.inscricoes(papel)];
     }
 
     function rota(destino, papelDestino = papel) {
@@ -70,19 +87,23 @@
     }
 
     function listarPaginas() {
-        return Object.entries({ ...paginas[papel], ...comuns });
+        const paginasDoPapel = { ...paginas[papel] };
+        if (provas.aplicavel(papel) && papel !== "aluno") {
+            paginasDoPapel.montar ||= { titulo: "Montar avaliação", descricao: "Escolha questões, ajuste a ordem e publique." };
+        }
+        return Object.entries({ ...paginasDoPapel, ...comuns });
     }
 
     function itensDaPagina(definicao) {
         const lista = listaAtual();
         return definicao.itens.map((item) => typeof item === "string"
             ? lista.find((tarefa) => tarefa.id === item)
-            : { ...item, local: item.local || local });
+            : { ...item, local: item.local || local || papeis[papel].locais[0] });
     }
 
     function procurada(id) {
         return listaAtual().find((item) => item.id === id)
-            || listarPaginas().flatMap(([, definicao]) => itensDaPagina(definicao)).find((item) => item?.id === id);
+            || listarPaginas().flatMap(([, definicao]) => definicao.itens ? itensDaPagina(definicao) : []).find((item) => item?.id === id);
     }
 
     function estado(tarefa) {
@@ -90,7 +111,22 @@
     }
 
     function botao(tarefa, destaque = false, nome = tarefa.botao) {
+        if (tarefa.destino || tarefa.id === "lista") return linkTela(tarefa.destino || "avaliacao-demonstracao", nome, `botao${destaque ? " principal" : ""}`);
         return `<button class="botao${destaque ? " principal" : ""}" type="button" data-item="${tarefa.id}">${seguro(nome)}</button>`;
+    }
+
+    function destinoDaTarefa(tarefa) {
+        const aula = aulaPorTarefa[tarefa.id];
+        if (aula && podeVerAula(aulas[aula])) return `aula-${aula}`;
+        if (tarefa.id === "lista") return "avaliacao-demonstracao";
+        if (tarefa.id === "pdf") return "entrega";
+        return tarefa.destino || `item-${tarefa.id}`;
+    }
+
+    function podeVerAula(aula) {
+        if (!aula?.local) return false;
+        if (papeis[papel].locais.includes(aula.local)) return true;
+        return ["trilha", "admin"].includes(papel) && papeis[papel].locais.includes("fundamentos") && aula.local !== "oficinas";
     }
 
     function selo(tarefa) {
@@ -104,11 +140,13 @@
             <div class="momento">${seguro(tarefa.quando)}</div>
             <div class="informacao">
                 <p class="categoria">${seguro(tarefa.tipo)} ${modelo === "4" || pagina !== "inicio" ? `<span>· ${locais[tarefa.local].nome}</span>` : ""}</p>
-                <h3>${seguro(tarefa.titulo)}</h3>
+                <h3>${linkTela(destinoDaTarefa(tarefa), tarefa.titulo, "link-titulo")}</h3>
                 <p class="resumo">${seguro(resultado?.mensagem || tarefa.resumo)}</p>
                 ${resultado?.detalhe ? `<p class="categoria atualizacao">${seguro(resultado.detalhe)}</p>` : ""}
             </div>
-            <div class="linha-acao">${selo(tarefa)}${botao(tarefa, false, estado(tarefa) === "aberta" ? tarefa.botao : "Ver detalhes")}</div>
+            <div class="linha-acao">${selo(tarefa)}${pagina === "inicio"
+                ? linkTela(destinoDaTarefa(tarefa), "Abrir detalhes", "botao")
+                : botao(tarefa, false, estado(tarefa) === "aberta" ? tarefa.botao : "Ver detalhes")}</div>
         </article>`;
     }
 
@@ -116,23 +154,59 @@
         if (!lista.length) return "";
         return `<aside class="referencias" aria-label="${titulo}">
             <h2>${titulo}</h2>
-            <ul>${lista.map((tarefa) => `<li><button type="button" class="referencia" data-item="${tarefa.id}">
+            <ul>${lista.map((tarefa) => `<li><a href="${rota(destinoDaTarefa(tarefa))}" class="referencia">
                 <span class="categoria">${seguro(tarefa.tipo)}</span>
                 <strong>${seguro(tarefa.titulo)}</strong>
                 <span class="referencia-acao">${seguro(tarefa.botao)} <span aria-hidden="true">↗</span></span>
-            </button></li>`).join("")}</ul>
+            </a></li>`).join("")}</ul>
         </aside>`;
+    }
+
+    function indicadores(lista) {
+        const pendentes = lista.filter((item) => !item.leitura && estado(item) === "aberta");
+        const hoje = pendentes.filter((item) => item.grupo === "hoje");
+        const contagem = caixas[papel].filter((aviso) => !aviso.lida).length;
+        const faltaJustificada = historico.get("justificar")?.mensagem.includes("aprovada");
+        const vencimento = [...hoje, ...pendentes].find((item) => ["Lista de exercícios", "Simulado em PDF", "Lista", "Simulado"].includes(item.tipo));
+        const destaques = {
+            aluno: [
+                ["Frequência", faltaJustificada ? "100%" : "75%", faltaJustificada ? "Algoritmos · acima do mínimo" : "Algoritmos · no mínimo exigido", "frequencia"],
+                ["Próxima avaliação", vencimento?.quando || "Em dia", vencimento?.titulo || "Acompanhe os prazos da sua turma", vencimento ? destinoDaTarefa(vencimento) : "avaliacoes"],
+            ],
+            disciplina: [["Aulas da semana", "3", "Veja a grade das suas disciplinas", "grade"], ["Alunos em alerta", "2", "Algoritmos · presença abaixo do mínimo", "presenca"]],
+            avaliacoes: [["Correções pendentes", String(lista.filter((item) => item.tipo === "Correção" && estado(item) === "aberta").length), "Respostas online e entregas", "correcao"], ["Justificativas", String(lista.filter((item) => item.tipo === "Justificativa" && estado(item) === "aberta").length), "Pedidos das suas disciplinas", "justificativas"]],
+            trilha: [["Trilhas atribuídas", "2", "Fundamentos e Oficinas", "trilhas"], ["Aulas por planejar", estado(tarefas.trilha[0]) === "feita" ? "0" : "1", "Confira os temas na grade", "grade"]],
+            admin: [["Atenção hoje", String(hoje.length), "Operação e alertas", "notificacoes"], ["Trilhas ativas", "2", "Fundamentos e Oficinas", "trilhas"]],
+            monitor: [["Ofertas atribuídas", "1", "Algoritmos · Fundamentos", "oferta"], ["Aulas por preparar", estado(tarefas.monitor[0]) === "feita" ? "0" : "1", "Confira os encontros da oferta", "aulas"]],
+        };
+        return `<div class="indicadores" aria-label="Resumo do papel">${[...destaques[papel], ["Notificações", String(contagem), contagem === 1 ? "1 nova atualização" : `${contagem} novas atualizações`, "notificacoes"]]
+            .map(([rotulo, valor, contexto, destino]) => `<a href="${rota(destino)}" class="indicador"><span>${rotulo}</span><strong>${valor}</strong><small>${contexto}</small><b aria-hidden="true">↗</b></a>`).join("")}</div>`;
+    }
+
+    function acessosRapidos() {
+        return `<section class="atalhos atalhos-painel"><h2>Acesso rápido</h2><ul>${atalhos[papel].map(([destino, titulo]) => `<li>${linkTela(destino, titulo)}</li>`).join("")}</ul>${linkTela("telas", "Ver todas as áreas", "ver-telas")}</section>`;
+    }
+
+    function atualizacoes(lista) {
+        const concluidas = lista.filter((tarefa) => !tarefa.leitura && estado(tarefa) === "feita").slice(0, 2);
+        const avisos = caixas[papel].slice(0, 2);
+        return `<section class="atualizacoes"><h2>Atividade recente</h2><ul>
+            ${avisos.map((aviso) => `<li>${linkTela(aviso.pagina, aviso.titulo, "link-titulo")}<small>${seguro(aviso.mensagem)}</small></li>`).join("")}
+            ${concluidas.map((tarefa) => `<li>${linkTela(destinoDaTarefa(tarefa), tarefa.titulo, "link-titulo")}<small>${seguro(historico.get(tarefa.id)?.mensagem || "Concluída")}</small></li>`).join("")}
+        </ul>${linkTela("notificacoes", "Abrir notificações", "ver-telas")}</section>`;
     }
 
     function renderizarFila() {
         const perfil = papeis[papel];
         const lista = listaAtual();
-        const tarefasDeAcao = lista.filter((tarefa) => !tarefa.leitura);
+        const ordem = Object.keys(grupos);
+        const tarefasDeAcao = lista.filter((tarefa) => !tarefa.leitura)
+            .sort((primeira, segunda) => ordem.indexOf(primeira.grupo) - ordem.indexOf(segunda.grupo));
         const atual = tarefasDeAcao.filter((tarefa) => estado(tarefa) === filtro);
         const prioridade = filtro === "aberta" ? atual[0] : null;
         const restantes = prioridade ? atual.slice(1) : atual;
         const orientacao = {
-            aberta: "Escolha uma tarefa. Você volta para esta fila ao terminar.",
+            aberta: "Abra sua próxima tarefa ou confira o que está programado.",
             espera: "Acompanhe respostas e correções que ainda dependem de outra pessoa.",
             feita: "Consulte o que já foi resolvido.",
         };
@@ -142,62 +216,65 @@
             <h1 tabindex="-1">${perfil.objetivo}</h1>
             <p class="subtitulo">Olá, ${perfil.pessoa}. ${orientacao[filtro]}</p>
         </header>
-        <div class="modo-fila" role="group" aria-label="Filtrar tarefas por situação">
-            ${Object.entries(filtros).map(([chave, rotulo]) => `<button type="button" data-filtro="${chave}" aria-pressed="${filtro === chave}">
-                ${rotulo} <span>${tarefasDeAcao.filter((tarefa) => estado(tarefa) === chave).length}</span>
-            </button>`).join("")}
-        </div>
-        ${prioridade ? `<section class="prioridade" aria-label="Próxima ação">
-            <div class="prioridade-conteudo">
-                <p class="prioridade-label">Próxima ação <span aria-hidden="true">·</span> ${seguro(prioridade.quando)}</p>
-                <h2>${seguro(prioridade.titulo)}</h2>
-                <p class="prioridade-local">${locais[prioridade.local].nome} · ${seguro(prioridade.tipo)}</p>
-                <p class="prioridade-resumo">${seguro(prioridade.resumo)}</p>
-                ${botao(prioridade, true)}
-            </div>
-            <div class="grafismo" aria-hidden="true"><i></i><i></i><i></i><b>↗</b></div>
-        </section>` : ""}
+        ${indicadores(lista)}
         <div class="fila-inferior">
-            <section class="lista" aria-label="${filtros[filtro]}">
-                <h2>${prioridade ? "Outras tarefas" : filtros[filtro]}</h2>
-                ${restantes.length ? restantes.map(linha).join("") : `<p class="vazio">${prioridade ? "Você tem uma única tarefa nesta fila." : "Nenhuma tarefa nesta situação."}</p>`}
-            </section>
-            ${referencias(lista.filter((tarefa) => tarefa.leitura), "Consultar")}
+            <div class="fila-principal">
+                ${prioridade ? `<section class="prioridade" aria-label="Próxima ação">
+                    <div class="prioridade-conteudo">
+                        <p class="prioridade-label">Próxima ação <span aria-hidden="true">·</span> ${seguro(prioridade.quando)}</p>
+                        <h2>${linkTela(destinoDaTarefa(prioridade), prioridade.titulo, "link-titulo")}</h2>
+                        <p class="prioridade-local">${locais[prioridade.local].nome} · ${seguro(prioridade.tipo)}</p>
+                        <p class="prioridade-resumo">${seguro(prioridade.resumo)}</p>
+                        ${linkTela(destinoDaTarefa(prioridade), prioridade.botao, "botao principal")}
+                    </div>
+                    <div class="grafismo" aria-hidden="true"><i></i><i></i><i></i><b>↗</b></div>
+                </section>` : ""}
+                <div class="modo-fila" role="group" aria-label="Filtrar tarefas por situação">
+                    ${Object.entries(filtros).map(([chave, rotulo]) => `<button type="button" data-filtro="${chave}" aria-pressed="${filtro === chave}">${rotulo} <span>${tarefasDeAcao.filter((tarefa) => estado(tarefa) === chave).length}</span></button>`).join("")}
+                </div>
+                <section class="lista" aria-label="${filtros[filtro]}">
+                    <h2>${prioridade ? "Próximas tarefas" : filtros[filtro]}</h2>
+                    ${restantes.length ? restantes.map(linha).join("") : `<p class="vazio">${prioridade ? "Você tem uma única tarefa nesta fila." : "Nenhuma tarefa nesta situação."}</p>`}
+                </section>
+            </div>
+            <aside class="lado">${acessosRapidos()}${atualizacoes(lista)}${referencias(lista.filter((tarefa) => tarefa.leitura), "Materiais e avisos")}</aside>
         </div>`;
     }
 
     function renderizarEspaco() {
         const perfil = papeis[papel];
         const ambiente = locais[local];
-        const lista = listaAtual().filter((tarefa) => tarefa.local === local);
+        const todas = listaAtual();
+        const lista = local ? todas.filter((tarefa) => tarefa.local === local) : todas;
         const acoes = lista.filter((tarefa) => !tarefa.leitura);
         const quantas = acoes.filter((tarefa) => estado(tarefa) === "aberta").length;
         const consulta = lista.filter((tarefa) => tarefa.leitura);
         const legenda = perfil.pessoa + " · " + perfil.nome;
         raiz.innerHTML = `<div class="espaco">
-            <header class="contexto ${ambiente.cor}">
+            <header class="contexto ${ambiente?.cor || "geral"}">
                 <div class="contexto-texto">
-                    <p class="categoria">${ambiente.trilha}</p>
-                    <h1 tabindex="-1">${ambiente.nome}</h1>
+                    <p class="categoria">${ambiente?.trilha || "Quarta-feira, 13 de janeiro"}</p>
+                    <h1 tabindex="-1">${ambiente?.nome || "Meu espaço"}</h1>
                     <p class="contexto-pessoa">${legenda}</p>
                 </div>
                 <div class="contexto-controle">
                     <label for="local">Trocar ${["trilha", "admin"].includes(papel) ? "trilha" : "disciplina"}</label>
-                    <select id="local">${perfil.locais.map((chave) => `<option value="${chave}"${local === chave ? " selected" : ""}>${locais[chave].nome}</option>`).join("")}</select>
+                    <select id="local"><option value="">Visão geral</option>${perfil.locais.map((chave) => `<option value="${chave}"${local === chave ? " selected" : ""}>${locais[chave].nome}</option>`).join("")}</select>
                 </div>
-                <div class="marca-contexto" aria-hidden="true">${ambiente.sigla}</div>
+                <div class="marca-contexto" aria-hidden="true">${ambiente?.sigla || "PETI"}</div>
             </header>
+            ${indicadores(todas)}
             <div class="mapa">
                 <section class="cronologia" aria-label="Linha do tempo">
-                    <div class="mapa-titulo"><div><h2>Linha do tempo</h2><p>Quarta-feira, 13 de janeiro</p></div><span class="contagem">${quantas === 1 ? "1 ação pendente" : `${quantas} ações pendentes`}</span></div>
+                    <div class="mapa-titulo"><div><h2>Linha do tempo</h2><p>${ambiente ? ambiente.nome : "Todas as suas atividades"}</p></div><span class="contagem">${quantas === 1 ? "1 ação pendente" : `${quantas} ações pendentes`}</span></div>
                     ${Object.entries(grupos).map(([grupo, rotulo]) => {
-                        const eventos = acoes.filter((tarefa) => tarefa.grupo === grupo);
+                        const eventos = acoes.filter((tarefa) => tarefa.grupo === grupo && estado(tarefa) !== "feita");
                         return eventos.length ? `<div class="periodo"><h3 class="periodo-titulo">${rotulo}</h3><div class="eventos">${eventos.map(linha).join("")}</div></div>` : "";
                     }).join("") || '<p class="vazio">Nenhuma ação na linha do tempo deste espaço.</p>'}
                 </section>
                 <aside class="lado">
-                    <section class="atalhos"><h2>Áreas do seu papel</h2><ul>${Object.entries(paginas[papel]).slice(0, 5).map(([slug, definicao]) =>
-                        `<li>${linkTela(slug, definicao.titulo)}</li>`).join("")}</ul>${linkTela("telas", "Ver todas as áreas", "ver-telas")}</section>
+                    ${acessosRapidos()}
+                    ${atualizacoes(acoes)}
                     ${referencias(consulta, "Materiais e registros")}
                 </aside>
             </div>
@@ -206,10 +283,121 @@
 
     function cabecalho(titulo, descricao) {
         return `<header class="intro pagina-intro">
-            ${linkTela("inicio", modelo === "4" ? "← Voltar à fila" : "← Voltar ao espaço", "voltar")}
+            ${linkTela("inicio", "← Início", "voltar")}
             <h1 tabindex="-1">${seguro(titulo)}</h1>
             <p class="subtitulo">${seguro(descricao)}</p>
         </header>`;
+    }
+
+    function renderizarLogin() {
+        const perfil = papeis[papel];
+        raiz.innerHTML = `<div class="login">
+            <section class="login-apresentacao">
+                <p class="login-marca" aria-hidden="true">PETI</p>
+                <h1 tabindex="-1">${modelo === "4" ? "Seu dia no PETI" : "Seu espaço no PETI"}</h1>
+                <p>${modelo === "4" ? "Veja o que precisa da sua atenção e continue de onde parou." : "Abra suas disciplinas e trilhas para acompanhar o que acontece em cada uma."}</p>
+            </section>
+            <form class="login-form" id="login-form">
+                <h2>Entrar</h2>
+                <p>Escolha uma conta fictícia para testar o painel e as ações de cada papel.</p>
+                <div class="campo"><label for="conta-demo">Conta de demonstração</label>
+                    <select id="conta-demo" name="conta">${Object.entries(papeis).map(([chave, dados]) => `<option value="${chave}"${chave === papel ? " selected" : ""}>${dados.pessoa} · ${dados.nome}</option>`).join("")}</select>
+                </div>
+                <div class="campo"><label for="email-demo">E-mail de exemplo</label><input id="email-demo" type="email" readonly value="${perfil.pessoa.toLowerCase()}@exemplo.test"></div>
+                <div class="campo"><label for="senha-demo">Senha de exemplo</label><input id="senha-demo" type="password" readonly value="demonstracao"></div>
+                <button class="botao principal" type="submit">Entrar</button>
+                <div class="login-links">${linkTela("primeiro-acesso", "Primeiro acesso")}${linkTela("recuperar", "Esqueci minha senha")}</div>
+            </form>
+        </div>`;
+    }
+
+    function renderizarAulas() {
+        const titulos = { aulas: "Minhas aulas", grade: "Grade de aulas", calendario: "Calendário" };
+        const podeAjustar = ["disciplina", "trilha", "admin"].includes(papel);
+        const links = [linkTela("calendario", "Abrir calendário", "botao")];
+        if (podeAjustar && papel === "disciplina") links.push(linkTela("mudancas", "Gerenciar horários", "botao"));
+        const listagem = Object.entries(aulas).filter(([, aula]) => podeVerAula(aula));
+        raiz.innerHTML = cabecalho(titulos[pagina], "Selecione uma aula para ver o horário, os materiais e as ações disponíveis.")
+            + (pagina === "calendario" ? "" : `<nav class="caminhos" aria-label="Navegação de aulas">${links.join("")}</nav>`)
+            + `<div class="lista aulas-lista">${listagem.map(([chave, aula]) => {
+                const horario = chave === "analise" ? historico.get("remarcar")?.detalhe || aula.quando : aula.quando;
+                return `<article class="linha"><p class="momento">${seguro(horario)}</p>
+                    <div class="informacao"><p class="categoria">${locais[aula.local].nome}</p><h3>${linkTela(`aula-${chave}`, aula.titulo, "link-titulo")}</h3><p class="resumo">${seguro(aula.descricao)}</p></div>
+                    <div class="linha-acao">${linkTela(`aula-${chave}`, "Ver aula", "botao")}</div></article>`;
+            }).join("")}</div>`;
+    }
+
+    function renderizarAula(chave) {
+        const aula = aulas[chave];
+        if (!podeVerAula(aula)) return false;
+        const horario = chave === "analise" ? historico.get("remarcar")?.detalhe || aula.quando : aula.quando;
+        const tarefa = aula.tarefa[papel] ? procurada(aula.tarefa[papel]) : null;
+        const outrasAcoes = {
+            disciplina: chave === "inducao" ? [["item-disc-aula", "Editar conteúdo"], ["item-disc-meet", "Configurar Meet"]] : [],
+            monitor: chave === "analise" ? [["item-monitor-aula", "Editar preparação da aula"], ["item-monitor-material", "Adicionar material"]] : [],
+            admin: [["trilhas", "Gerenciar trilha"]],
+        };
+        raiz.innerHTML = cabecalho(aula.titulo, `${locais[aula.local].nome} · ${horario} · ${aula.pessoa}`)
+            + `<div class="detalhe-colunas">
+                <article class="painel-detalhe"><h2>Sobre a aula</h2><p>${seguro(aula.descricao)}</p>
+                    <div class="acoes-dialogo">${tarefa ? botao(tarefa, true, estado(tarefa) === "aberta" ? tarefa.botao : "Ver situação") : ""}
+                    ${(outrasAcoes[papel] || []).map(([destino, titulo]) => linkTela(destino, titulo, "botao")).join("")}
+                    ${linkTela("calendario", "Ver calendário", "botao")}</div>
+                </article>
+                <section class="registros" aria-label="Materiais da aula"><h2>Materiais da aula</h2>
+                    ${aula.materiais.map((material) => `<article class="registro"><p class="categoria">${material.tipo}</p>
+                        <h2>${linkTela(`material-${material.id}`, material.titulo, "link-titulo")}</h2>
+                        <p>${seguro(material.conteudo[0])}</p>
+                        ${linkTela(`material-${material.id}`, "Abrir material", "botao")}</article>`).join("")}
+                </section>
+            </div>`;
+        return true;
+    }
+
+    function renderizarMaterial(chave) {
+        for (const [idAula, aula] of Object.entries(aulas)) {
+            if (!podeVerAula(aula)) continue;
+            const material = aula.materiais.find((item) => item.id === chave);
+            if (!material) continue;
+            raiz.innerHTML = cabecalho(material.titulo, `${aula.titulo} · ${material.tipo}`)
+                + `<article class="painel-detalhe"><h2>${seguro(material.tipo)}</h2><ol>${material.conteudo.map((texto) => `<li>${seguro(texto)}</li>`).join("")}</ol>
+                    <div class="acoes-dialogo">${linkTela(`aula-${idAula}`, "Voltar para a aula", "botao")}</div></article>`;
+            return true;
+        }
+        return false;
+    }
+
+    function renderizarOferta(chave) {
+        if (!papeis[papel].locais.includes(chave)) return false;
+        const ambiente = locais[chave];
+        const ehTrilha = ["fundamentos", "oficinas"].includes(chave);
+        const encontros = Object.entries(aulas).filter(([, aula]) => aula.local === chave || chave === "fundamentos" && aula.local !== "oficinas");
+        raiz.innerHTML = cabecalho(ambiente.nome, ambiente.trilha)
+            + `<div class="detalhe-colunas"><section class="registros" aria-label="Aulas deste espaço"><h2>Aulas</h2>
+                ${encontros.map(([id, aula]) => `<article class="registro"><p class="categoria">${seguro(id === "analise" ? historico.get("remarcar")?.detalhe || aula.quando : aula.quando)}</p>
+                    <h2>${linkTela(`aula-${id}`, aula.titulo, "link-titulo")}</h2><p>${seguro(aula.descricao)}</p></article>`).join("")}
+            </section>
+            <div class="registros">
+                <section class="painel-detalhe"><h2>Avisos e materiais</h2>
+                    <div class="acoes-dialogo">${Object.hasOwn(paginas[papel], "mural") ? linkTela("mural", "Ver mural", "botao") : ""}
+                        ${Object.hasOwn(paginas[papel], "conteudo") ? linkTela("conteudo", "Ver conteúdo", "botao") : ""}</div>
+                    ${encontros.flatMap(([, aula]) => aula.materiais).slice(0, 3).map((material) => linkTela(`material-${material.id}`, material.titulo, "link-titulo")).join("")}
+                </section>
+                ${!ehTrilha && provas.aplicavel(papel) ? `<section class="registros" aria-label="Avaliações da oferta"><h2>Avaliações</h2>${provas.listar(papel, chave)}</section>` : ""}
+            </div></div>`;
+        return true;
+    }
+
+    function renderizarDetalhe(id) {
+        const tarefa = procurada(id);
+        if (!tarefa) return false;
+        const resultado = historico.get(tarefa.id);
+        raiz.innerHTML = cabecalho(tarefa.titulo, `${locais[tarefa.local].nome} · ${tarefa.quando}`)
+            + `<article class="painel-detalhe"><h2>${seguro(tarefa.tipo)}</h2><p>${seguro(resultado?.mensagem || tarefa.detalhe || tarefa.resumo)}</p>
+                ${resultado?.detalhe ? `<p>${seguro(resultado.detalhe)}</p>` : ""}
+                ${tarefa.etapas && estado(tarefa) === "aberta" ? `<div class="acoes-dialogo">${botao(tarefa, true)}</div>` : ""}
+            </article>`;
+        return true;
     }
 
     function renderizarCatalogo() {
@@ -225,7 +413,7 @@
             + `<section class="lista avisos" aria-label="Caixa de notificações">
                 ${caixa.some((item) => !item.lida) ? '<button class="botao" type="button" data-ler="todas">Marcar todas como lidas</button>' : ""}
                 ${caixa.length ? caixa.map((item, indice) => `<article class="registro">
-                    <p class="categoria">${item.lida ? "Lida" : "Não lida"}</p><h2>${seguro(item.titulo)}</h2><p>${seguro(item.mensagem)}</p>
+                    <p class="categoria">${item.lida ? "Lida" : "Não lida"}</p><h2>${linkTela(item.pagina, item.titulo, "link-titulo")}</h2><p>${seguro(item.mensagem)}</p>
                     <div class="acoes-dialogo">${linkTela(item.pagina, "Abrir assunto", "botao")}
                     ${item.lida ? "" : `<button class="botao" type="button" data-ler="${indice}">Marcar como lida</button>`}</div>
                 </article>`).join("") : '<p class="vazio">Nenhum aviso nesta caixa.</p>'}
@@ -240,41 +428,74 @@
         const { caminhos } = definicao;
         const registros = pagina === "calendario" && papel === "monitor"
             ? definicao.registros.filter((registro) => registro.descricao.includes("Algoritmos"))
-            : [...definicao.registros];
+            : definicao.registros.map((registro) => ({ ...registro }));
         if (pagina === "mural") {
             registros.unshift(...mural.filter((registro) => {
                 if (papel === "admin") return true;
                 if (papel === "monitor") return registro.local === "algoritmos";
-                if (papel === "trilha") return registro.local === local;
+                if (papel === "trilha") return local ? registro.local === local : papeis[papel].locais.includes(registro.local);
                 return papeis[papel].locais.includes(registro.local) || registro.local === "fundamentos";
             }));
         }
         if (pagina === "log") registros.unshift(...log);
-        if (pagina === "calendario" && historico.has("remarcar") && ["aluno", "disciplina", "trilha", "admin"].includes(papel)) {
-            registros[1] = { titulo: historico.get("remarcar").detalhe, descricao: "Análise de algoritmos · Algoritmos.", rotulo: "Aula reagendada" };
+        if (pagina === "boletim" && papel === "aluno") registros.unshift(...provas.boletim());
+        if (pagina === "frequencia" && papel === "aluno" && historico.get("justificar")?.mensagem.includes("aprovada")) {
+            registros[1] = { titulo: "Algoritmos · 100%", descricao: "3 presenças em 3 aulas contabilizadas. A falta justificada saiu do cálculo.", rotulo: "Dentro da meta" };
         }
+        const areaAvaliacoes = pagina === "avaliacoes" && provas.aplicavel(papel);
+        if (areaAvaliacoes) {
+            for (let indice = itens.length - 1; indice >= 0; indice -= 1) {
+                if (["lista", "aval-criar", "disc-avaliacao", "trilha-avaliacao", "admin-avaliacao"].includes(itens[indice].id)) itens.splice(indice, 1);
+            }
+        }
+        if (["disciplinas", "ofertas", "oferta", "trilhas"].includes(pagina)) {
+            for (const registro of registros) {
+                const chave = papeis[papel].locais.find((id) => registro.titulo.startsWith(locais[id].nome));
+                if (chave) registro.destino = `espaco-${chave}`;
+            }
+        }
+        const adicionais = pagina === "correcao" || pagina === "resultados" ? provas.entregas(papel) : [];
         raiz.innerHTML = cabecalho(definicao.titulo, definicao.descricao)
             + (caminhos.length ? `<nav class="caminhos" aria-label="Continuar neste fluxo">${caminhos.map(({ pagina: destino, titulo }) => linkTela(destino, titulo, "botao")).join("")}</nav>` : "")
             + `<div class="miolo-pagina">
+                ${areaAvaliacoes ? provas.listar(papel) : ""}
+                ${pagina === "banco" ? `<section aria-label="Consultar banco"><label class="buscar-questoes">Buscar questões <input type="search" data-buscar-questao placeholder="Título, disciplina ou enunciado"></label>${provas.renderBanco()}</section>` : ""}
+                ${adicionais.length ? `<section class="lista" aria-label="Entregas recebidas"><h2>Entregas recebidas</h2>${adicionais.map(linha).join("")}</section>` : ""}
                 ${itens.length ? `<section class="lista" aria-label="Ações desta tela"><h2>Ações e consultas</h2>${itens.map(linha).join("")}</section>` : ""}
                 ${registros.length ? `<section class="registros" aria-label="Dados de exemplo">${registros.map((registro) => `<article class="registro">
                     ${registro.rotulo ? `<p class="categoria">${seguro(registro.rotulo)}</p>` : ""}
-                    <h2>${seguro(registro.titulo)}</h2><p>${seguro(registro.descricao)}</p>
+                    <h2>${registro.destino ? linkTela(registro.destino, registro.titulo, "link-titulo") : seguro(registro.titulo)}</h2><p>${seguro(registro.descricao)}</p>
                 </article>`).join("")}</section>` : ""}
             </div>`;
     }
 
     function renderizar() {
+        const login = pagina === "entrar";
+        controlesTopo.hidden = login;
+        navegacao.hidden = login;
+        document.body.classList.toggle("tela-entrada", login);
         const contagem = caixas[papel].filter((item) => !item.lida).length;
         avisoTopo.href = rota("notificacoes");
         avisoTopo.innerHTML = `Notificações${contagem ? ` <span class="badge" aria-label="${contagem} não lidas">${contagem}</span>` : ""}`;
         avisoTopo.setAttribute("aria-current", pagina === "notificacoes" ? "page" : "false");
-        navegacao.innerHTML = `<a href="${rota("inicio")}" aria-current="${pagina === "inicio" ? "page" : "false"}">${modelo === "4" ? "Minha fila" : "Meu espaço"}</a>
-            <a href="${rota("telas")}" aria-current="${pagina === "telas" ? "page" : "false"}">Todas as telas</a>
-            <a href="${rota("perfil")}" aria-current="${pagina === "perfil" ? "page" : "false"}">Conta</a>`;
-        modoVisualizacao.hidden = !visualizando;
-        if (pagina === "telas") renderizarCatalogo();
+        navegacao.innerHTML = [["inicio", "Início"], ...atalhos[papel], ["telas", "Todas as telas"], ["perfil", "Conta"]]
+            .map(([destino, rotulo]) => `<a href="${rota(destino)}" aria-current="${pagina === destino ? "page" : "false"}">${rotulo}</a>`).join("");
+        modoVisualizacao.hidden = login || !visualizando;
+        const prova = provas.tela(pagina === "prova" ? "avaliacao-demonstracao" : pagina, papel);
+        if (login) renderizarLogin();
+        else if (prova) raiz.innerHTML = cabecalho(prova.titulo, prova.descricao) + prova.html;
+        else if (pagina === "telas") renderizarCatalogo();
         else if (pagina === "notificacoes") renderizarAvisos();
+        else if ((pagina === "calendario" || ["grade", "aulas"].includes(pagina) && Object.hasOwn(paginas[papel], pagina))) renderizarAulas();
+        else if (pagina === "aula" && Object.hasOwn(paginas[papel], pagina) && renderizarAula(papel === "monitor" ? "analise" : "inducao")) { /* detalhe renderizado */ }
+        else if (pagina.startsWith("aula-") && renderizarAula(pagina.slice(5))) { /* detalhe renderizado */ }
+        else if (pagina.startsWith("material-") && renderizarMaterial(pagina.slice(9))) { /* material renderizado */ }
+        else if (pagina.startsWith("espaco-") && renderizarOferta(pagina.slice(7))) { /* oferta renderizada */ }
+        else if (pagina.startsWith("item-") && renderizarDetalhe(pagina.slice(5))) { /* ação renderizada */ }
+        else if (pagina === "perfil") {
+            renderizarPagina(comuns.perfil);
+            raiz.insertAdjacentHTML("beforeend", '<p class="acoes-dialogo"><a class="botao" href="#entrar">Sair para o login</a></p>');
+        }
         else if (Object.hasOwn(paginas[papel], pagina)) renderizarPagina(paginas[papel][pagina]);
         else if (Object.hasOwn(comuns, pagina)) renderizarPagina(comuns[pagina]);
         else if (pagina !== "inicio") raiz.innerHTML = cabecalho("Tela indisponível", "Esta tela fica fora do papel selecionado. Abra as áreas disponíveis para continuar.") + linkTela("telas", "Ver áreas deste papel", "botao");
@@ -407,8 +628,15 @@
         if (tarefa.id === "remarcar" || tarefa.id.includes("-avaliacao") || ["aval-criar", "aval-montar", "disc-cancelar", "disc-reativar", "disc-avulsa"].includes(tarefa.id)) {
             registrarAviso("admin", tarefa.titulo, tarefa.resultado, "log");
         }
-        if (tarefa.id === "remarcar") {
-            registrarAviso("aluno", "Aula reagendada: Análise de algoritmos", `Novo horário no cenário: ${valores.horario}.`, "calendario");
+        if (tarefa.id === "remarcar") registrarAviso("aluno", "Aula reagendada: Análise de algoritmos", `Novo horário no cenário: ${valores.horario}.`, "aula-analise");
+        if (tarefa.id === "material" || tarefa.id === "monitor-material") {
+            const aula = aulas[tarefa.id === "material" ? "invariantes" : "analise"];
+            aula.materiais.push({ id: tarefa.id, titulo: valores.titulo, tipo: "Material publicado", conteudo: [valores.texto || valores.material] });
+        }
+        if (["disc-aula", "monitor-aula", "grade"].includes(tarefa.id)) {
+            const aula = aulas[tarefa.id === "monitor-aula" ? "analise" : "inducao"];
+            aula.titulo = valores.tema || aula.titulo;
+            aula.descricao = valores.resumo || valores.descricao || aula.descricao;
         }
         if (["postar", "monitor-aviso", "material", "aviso-geral", "admin-mural"].includes(tarefa.id)) {
             const titulo = valores.titulo || tarefa.titulo;
@@ -441,10 +669,12 @@
         const valido = Object.hasOwn(papeis, novoPapel) ? novoPapel : "aluno";
         if (valido !== papel) {
             papel = valido;
-            local = papeis[papel].locais[0];
+            local = modelo === "5" ? null : papeis[papel].locais[0];
             filtro = "aberta";
+            if (status.dataset.papel !== papel) status.hidden = true;
         }
-        pagina = novaPagina && /^[a-z-]+$/.test(novaPagina) && Object.hasOwn(papeis, novoPapel) ? novaPagina : "inicio";
+        if (novaPagina && /^[a-z0-9-]+$/.test(novaPagina) && Object.hasOwn(papeis, novoPapel)) pagina = novaPagina;
+        else pagina = "entrar";
         seletor.value = papel;
         renderizar();
         if (focar) raiz.querySelector("h1").focus();
@@ -458,8 +688,12 @@
     });
 
     raiz.addEventListener("change", (evento) => {
+        if (evento.target.id === "conta-demo") {
+            raiz.querySelector("#email-demo").value = `${papeis[evento.target.value].pessoa.toLowerCase()}@exemplo.test`;
+            return;
+        }
         if (evento.target.id !== "local") return;
-        local = evento.target.value;
+        local = evento.target.value || null;
         status.hidden = true;
         renderizar();
         raiz.querySelector("#local").focus();
@@ -467,7 +701,7 @@
 
     raiz.addEventListener("click", (evento) => {
         const alvo = evento.target.closest("button");
-        if (!alvo) return;
+        if (!alvo || provas.clicar(alvo, papel)) return;
         if (alvo.dataset.filtro) {
             filtro = alvo.dataset.filtro;
             status.hidden = true;
@@ -483,6 +717,18 @@
             renderizar();
             raiz.querySelector("h1").focus();
             registrarStatus("Leitura registrada.");
+        }
+    });
+
+    raiz.addEventListener("input", (evento) => provas.entrada(evento.target));
+    raiz.addEventListener("submit", (evento) => {
+        if (evento.target.id === "login-form") {
+            evento.preventDefault();
+            local = modelo === "5" ? null : papeis[evento.target.conta.value].locais[0];
+            visualizando = false;
+            location.hash = rota("inicio", evento.target.conta.value);
+        } else {
+            provas.enviar(evento);
         }
     });
 
