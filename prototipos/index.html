@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PETI · Galeria de protótipos</title>
+<script>
+/* Mesmo tema dos modelos: começa pelo sistema e lembra a escolha. */
+(function () {
+  var t = null;
+  try { t = localStorage.getItem('peti-tema'); } catch (e) { t = null; }
+  if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro';
+  document.documentElement.dataset.tema = t;
+})();
+</script>
+<style>
+:root{--tinta:#16191d;--suave:#59626d;--linha:#e2e5e9;--fundo:#fff;--papel:#f5f6f7;color-scheme:light;
+  --serifa:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+:root[data-tema=escuro]{--tinta:#e7eaec;--suave:#a7afb7;--linha:#2d3338;--fundo:#121517;--papel:#1a1e21;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--papel);color:var(--tinta);font:16px/1.55 var(--sans)}
+.topo{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px clamp(16px,4vw,48px);border-bottom:1px solid var(--linha);background:var(--fundo)}
+.marca{font:700 24px var(--serifa)}
+button{font:inherit;color:inherit;background:var(--fundo);border:1px solid var(--linha);border-radius:4px;padding:8px 12px;min-height:40px;cursor:pointer}
+:focus-visible{outline:3px solid #0b5d63;outline-offset:2px}
+main{max-width:1180px;margin:0 auto;padding:36px clamp(16px,4vw,48px) 60px}
+h1{font:600 clamp(28px,4vw,38px)/1.15 var(--serifa);margin:0 0 10px}
+.intro{color:var(--suave);max-width:70ch;margin:0 0 28px}
+.modelos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.modelo{display:flex;flex-direction:column;background:var(--fundo);border:1px solid var(--linha);border-top:4px solid var(--c);border-radius:6px;padding:20px;color:inherit;text-decoration:none}
+.modelo:hover{border-color:var(--c)}
+.modelo h2{font:600 21px/1.2 var(--serifa);margin:2px 0 8px}
+.modelo .n{font-size:13px;color:var(--suave)}
+.modelo p{margin:0 0 12px;color:var(--suave);font-size:15px}
+.modelo ul{margin:0 0 16px;padding-left:18px;font-size:15px}
+.modelo li{margin:3px 0}
+.modelo .ir{margin-top:auto;font-weight:600;color:var(--c)}
+:root[data-tema=escuro] .m1{--c:#5cc0c6}:root[data-tema=escuro] .m2{--c:#8fb0e6}:root[data-tema=escuro] .m3{--c:#e59a55}
+.m1{--c:#0b5d63}.m2{--c:#24477a}.m3{--c:#b05a12}
+.m4{--c:#315a3e}.m5{--c:#604397}
+:root[data-tema=escuro] .m4{--c:#b1df9a}:root[data-tema=escuro] .m5{--c:#cbb6f9}
+.modelos-novos{grid-template-columns:repeat(2,minmax(0,1fr))}
+table{width:100%;border-collapse:collapse;background:var(--fundo);border:1px solid var(--linha);font-size:15px;margin-top:8px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--linha);vertical-align:top}
+th{font-size:13px;color:var(--suave);background:var(--papel)}
+h2.sec{font:600 22px var(--serifa);margin:40px 0 6px}
+.nota{color:var(--suave);font-size:14px;margin-top:28px}
+.rolar{overflow-x:auto}
+@media (max-width:720px){.modelos{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="topo"><span class="marca">PETI.</span><button id="tema" type="button">Tema escuro</button></header>
+<main>
+  <h1>Cinco modelos para o PETI</h1>
+  <p class="intro">Explore maneiras diferentes de estudar, ensinar e administrar a plataforma. Os modelos usam dados fictícios e funcionam sem internet. Nos modelos 4 e 5, você pode concluir tarefas, trocar de papel e acompanhar os efeitos na central de notificações.</p>
+
+  <div class="modelos modelos-novos">
+    <a class="modelo m4" href="modelo-4/index.html">
+      <span class="n">Modelo 4</span><h2>Próxima ação</h2>
+      <p>Uma fila pessoal mostra o que fazer primeiro, o que está em acompanhamento e o que já foi concluído.</p>
+      <span class="ir">Experimentar a fila →</span>
+    </a>
+    <a class="modelo m5" href="modelo-5/index.html">
+      <span class="n">Modelo 5</span><h2>Espaços de trabalho</h2>
+      <p>Entre pela disciplina ou trilha. A linha do tempo reúne datas, ações e materiais ligados àquele espaço.</p>
+      <span class="ir">Experimentar os espaços →</span>
+    </a>
+  </div>
+
+  <h2 class="sec">Modelos 1 a 3</h2>
+  <div class="modelos">
+    <a class="modelo m1" href="modelo-1/index.html#entrar">
+      <span class="n">Modelo 1</span><h2>Menu lateral</h2>
+      <p>O equilíbrio entre os outros dois. Bom para quem usa o PETI no computador todo dia.</p>
+      <ul><li>Menu à esquerda, agrupado por assunto</li><li>Títulos em serifa, bastante espaço</li><li>O que fazer agora aparece primeiro</li></ul>
+      <span class="ir">Abrir o modelo 1 →</span>
+    </a>
+    <a class="modelo m2" href="modelo-2/index.html#entrar">
+      <span class="n">Modelo 2</span><h2>Caderno</h2>
+      <p>Uma mesa de estudo: a folha no centro e abas de caderno para trocar de tela. Mais caloroso e editorial.</p>
+      <ul><li>Abas no topo da folha, no computador e no celular</li><li>Papel creme, títulos grandes, tabelas como folha pautada</li><li>Fichas com a cor de cada disciplina</li></ul>
+      <span class="ir">Abrir o modelo 2 →</span>
+    </a>
+    <a class="modelo m3" href="modelo-3/index.html#entrar">
+      <span class="n">Modelo 3</span><h2>Gestão compacta</h2>
+      <p>Pensado em quem corrige e administra muita coisa de uma vez.</p>
+      <ul><li>Tabelas densas com cabeçalho fixo</li><li>Busca no topo e atalhos de teclado (aperte <b>?</b>)</li><li>Seleção de várias linhas e ações em massa</li></ul>
+      <span class="ir">Abrir o modelo 3 →</span>
+    </a>
+  </div>
+
+  <h2 class="sec">Comparação dos modelos 1 a 3</h2>
+  <div class="rolar"><table>
+    <thead><tr><th>Ponto</th><th>Modelo 1 · menu lateral</th><th>Modelo 2 · caderno</th><th>Modelo 3 · gestão compacta</th></tr></thead>
+    <tbody>
+      <tr><td>Melhor para</td><td>Uso geral no computador</td><td>Aluno e professor, no computador ou no celular</td><td>Admin e prof. de avaliações</td></tr>
+      <tr><td>Navegação</td><td>Menu fixo à esquerda</td><td>Abas de caderno no topo da folha</td><td>Menu estreito, busca e Alt + número</td></tr>
+      <tr><td>Tabelas</td><td>Tabela comum, rola para o lado no celular</td><td>Folha pautada, sem caixas; rola para o lado no celular</td><td>Linhas de 34 px, cabeçalho fixo, seleção em massa</td></tr>
+      <tr><td>Leitura</td><td>Confortável</td><td>Confortável e mais calorosa, títulos grandes</td><td>Densa, mais coisas por tela</td></tr>
+      <tr><td>Custo para os devs</td><td>Menor: perto do site atual</td><td>Baixo a médio: troca de cores, fontes e menu</td><td>Médio: busca, atalhos e ações em massa</td></tr>
+    </tbody>
+  </table></div>
+
+  <p class="nota">Nos modelos 1 a 3, “Mostrar notas” indica a relação com os requisitos. Nos modelos 4 e 5, o botão “Todas as telas” mostra o que está disponível para o papel selecionado. Recarregar a demonstração restaura os exemplos.</p>
+</main>
+<script>
+(function () {
+  var b = document.getElementById('tema');
+  function aplicar(t) { document.documentElement.dataset.tema = t; b.textContent = t === 'escuro' ? 'Tema claro' : 'Tema escuro'; }
+  aplicar(document.documentElement.dataset.tema);
+  b.addEventListener('click', function () {
+    var t = document.documentElement.dataset.tema === 'escuro' ? 'claro' : 'escuro';
+    aplicar(t);
+    try { localStorage.setItem('peti-tema', t); } catch (e) { /* sem armazenamento: só não lembra */ }
+  });
+})();
+</script>
+</body>
+</html>

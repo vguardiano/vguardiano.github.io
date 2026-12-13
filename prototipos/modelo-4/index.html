@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PETI · Próxima ação</title>
+    <link rel="stylesheet" href="../fluxos/base.css">
+    <link rel="stylesheet" href="estilo.css">
+    <script defer src="../fluxos/dados.js"></script>
+    <script defer src="../fluxos/paginas.js"></script>
+    <script defer src="../fluxos/app.js"></script>
+</head>
+<body data-modelo="4">
+    <a class="pular" href="#conteudo">Ir para o conteúdo</a>
+    <header class="topo">
+        <div class="topo-interno">
+            <div class="identidade">
+                <a class="marca" href="../index.html" aria-label="PETI, voltar aos protótipos"><span aria-hidden="true">↗</span> PETI</a>
+                <p>Próxima ação</p>
+            </div>
+            <div class="controles-topo">
+                <a id="avisos-link" href="#aluno/notificacoes">Notificações</a>
+                <div class="seletor">
+                    <label for="papel">Papel de teste</label>
+                    <select id="papel"></select>
+                </div>
+            </div>
+        </div>
+    </header>
+    <div class="pagina">
+        <nav id="navegacao" aria-label="Navegação principal"></nav>
+        <div id="visualizacao" class="visualizacao" hidden>
+            <p>Visualizar como · Você está usando uma conta fictícia.</p>
+            <button type="button" class="botao">Voltar à administração</button>
+        </div>
+        <p id="status" class="retorno" role="status" hidden></p>
+        <main id="conteudo" tabindex="-1"><noscript>Ative o JavaScript para navegar na demonstração.</noscript></main>
+        <footer class="rodape"><a href="../index.html">Todos os modelos</a><p>Demonstração · Dados fictícios. As ações são simuladas.</p></footer>
+    </div>
+    <dialog id="acao" aria-labelledby="acao-titulo">
+        <div class="caixa">
+            <button class="fechar" type="button" data-fechar aria-label="Fechar janela">×</button>
+            <div id="detalhe"></div>
+        </div>
+    </dialog>
+</body>
+</html>
