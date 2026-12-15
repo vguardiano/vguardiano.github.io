@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Olimpo · modelo 6</title>
+<script>
+/* Aplica o tema antes de desenhar, para a tela não piscar. */
+(function () {
+  var t = null;
+  try { t = localStorage.getItem('peti-tema'); } catch (e) { t = null; }
+  if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro';
+  document.documentElement.dataset.tema = t;
+})();
+</script>
+<!-- Tailwind guardado na pasta (a mesma versão que o site usa pela internet): funciona sem conexão. -->
+<script src="vendor/tailwind-3.4.17.js"></script>
+<script>
+tailwind.config = {
+  corePlugins: {preflight: false},   /* a base visual está toda no estilo.css */
+  theme: {extend: {colors: {
+    tinta: 'var(--tinta)', suave: 'var(--suave)', fraco: 'var(--fraco)', linha: 'var(--linha)', fundo: 'var(--fundo)', papel: 'var(--papel)',
+    cor: 'var(--cor)', alerta: 'var(--alerta)', atencao: 'var(--atencao)', ok: 'var(--ok)'
+  }}}
+};
+</script>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<a class="pular" href="#conteudo" onclick="event.preventDefault();var c=document.getElementById('conteudo');if(c){c.tabIndex=-1;c.focus();}">Pular para o conteúdo</a>
+<div id="demo" class="demo"></div>
+<div id="app"></div>
+<dialog id="dlg" aria-labelledby="dlg-t"></dialog>
+<div id="avisos" class="avisos" role="status" aria-live="polite"></div>
+<noscript>Este protótipo precisa de JavaScript ligado no navegador.</noscript>
+<script src="js/dados.js"></script>
+<script src="js/nucleo.js"></script>
+<script src="js/telas-comum.js"></script>
+<script src="js/telas-aluno.js"></script>
+<script src="js/telas-ensino.js"></script>
+<script src="js/telas-gestao.js"></script>
+<script src="js/mapa.js"></script>
+</body>
+</html>

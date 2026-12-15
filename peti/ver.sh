@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Sobe um servidor local para os protótipos do PETI e abre o navegador.
-# Uso: ./ver.sh [1|2|3|4|5|todos] [porta]
+# Uso: ./ver.sh [1|2|3|4|5|6|todos] [porta]
 #   ./ver.sh          -> modelo 1 na porta 8000
-#   ./ver.sh 4        -> modelo 4
-#   ./ver.sh todos    -> galeria com os cinco modelos
+#   ./ver.sh 6        -> modelo 6 (o mais completo)
+#   ./ver.sh todos    -> galeria com os seis modelos
 #   ./ver.sh 1 8080   -> modelo 1 na porta 8080
 # Para parar: Ctrl+C.
 set -euo pipefail
@@ -14,9 +14,9 @@ PORTA="${2:-8000}"
 
 case "$MODELO" in
   -h|--help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-  1|2|3|4|5) CAMINHO="modelo-$MODELO/" ;;
+  1|2|3|4|5|6) CAMINHO="modelo-$MODELO/" ;;
   todos) CAMINHO="" ;;
-  *) echo "Erro: modelo '$MODELO' não existe. Use 1, 2, 3, 4, 5 ou todos." >&2; exit 1 ;;
+  *) echo "Erro: modelo '$MODELO' não existe. Use 1, 2, 3, 4, 5, 6 ou todos." >&2; exit 1 ;;
 esac
 
 if [ -n "$CAMINHO" ] && [ ! -f "$PASTA/${CAMINHO}index.html" ]; then
