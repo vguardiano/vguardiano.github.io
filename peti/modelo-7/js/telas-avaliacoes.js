@@ -95,7 +95,7 @@ function avLinhaLista(a) {
       avPreparando(a) ? '—' : `${n} de ${tot}${s === 'correcao' && pd ? `<br><span class="menor texto-suave">${pd} para corrigir</span>` : ''}`]};
 }
 tela('prof monitor coord admin', 'avaliacoes', 'Provas e listas', ([aba = '']) => {
-  const v = avMinhas(), f = AV_FILTRO[aba], lista = f ? v.filter(f) : v;
+  const v = avMinhas(), f = AV_FILTRO[aba], lista = f ? v.filter(f) : S.avaliacoes.filter(a => v.includes(a));   // Todas: na ordem em que foram cadastradas
   const cont = id => id ? v.filter(AV_FILTRO[id]).length : v.length;
   const criar = papel() === 'monitor' ? '' : btn('Criar prova ou lista', {href: '#/nova-prova', tipo: 'principal', icone: 'mais'});
   const sub = papel() === 'monitor' ? 'As provas das suas disciplinas. A linha leva às respostas; as que ainda não abriram, à prévia.' : 'A linha leva ao lugar certo: em preparação, para montar a prova; depois que abre, para as respostas.';
@@ -202,7 +202,7 @@ tela('prof coord admin', 'montar', 'Montar a prova', ([id]) => {
   const quandoHTML = s === 'rascunho' ? `<p class="texto texto-suave">Você escolhe o dia e a hora ao publicar ou ao agendar. O fim vem sugerido: lista, 7 dias depois; simulado, 3 horas depois.</p>`
     : s === 'agendada' ? `<div class="campos">${campo('Abre', `<input type="datetime-local" value="${av.ini}" data-muda="av-quando" data-c="ini" data-id="${id}">`)}${campo('Fecha', `<input type="datetime-local" value="${av.fim}" data-muda="av-quando" data-c="fim" data-id="${id}">`)}</div>`
     : `<p class="texto">Abriu ${quandoDT(av.ini).toLowerCase()} e fecha <strong>${quandoDT(av.fim).toLowerCase()}</strong> (${faltaTxt(av.fim)}).</p><div class="acoes">${btn('Estender prazo', {ac: 'av-estender', dados: {id}, icone: 'calendario'})}${btn('Encerrar envios', {ac: 'av-encerrar', dados: {id}})}</div>`;
-  const pdfHTML = `${av.pdf ? `<div class="linha">${selo('PDF')}<strong>${esc(av.pdf)}</strong>${btn('Abrir', {ac: 'av-abrir-arquivo', dados: {nome: av.pdf}, peq: true})}</div>` : aviso('atencao', 'Falta enviar o arquivo da prova.')}
+  const pdfHTML = `${av.pdf ? `${visorPdf({nome: av.pdf, titulo: av.titulo || 'Prova', paginas: 2, linhas: ['Questão 1. …', 'Questão 2. …'], altura: 320})}` : aviso('atencao', 'Falta enviar o arquivo da prova.')}
     ${edita ? `<span class="arquivo-campo"><input type="file" name="pdf" accept=".pdf" data-muda="av-pdf" data-id="${id}" aria-label="${av.pdf ? 'Trocar o PDF da prova' : 'Escolher o PDF da prova'}"><span class="btn btn-secundario btn-pequeno">${ico('clipe', 16)}${av.pdf ? 'Trocar o PDF' : 'Escolher o PDF'}</span><span class="nome-arquivo">${av.pdf ? esc(av.pdf) : 'Nenhum arquivo escolhido'}</span></span>` : ''}
     <p class="menor texto-suave">Na correção, cada aluno recebe uma nota de 0 a 100 pela resolução que mandar.</p>`;
   const questoesHTML = `${edita ? `<div class="acoes">${btn('Puxar do banco', {ac: 'av-puxar', dados: {id}, icone: 'banco'})}${btn('Criar questão nova', {href: `#/nova-questao/${id}`, icone: 'mais'})}${av.itens.length > 1 ? btn('Dividir 100 pontos por igual', {ac: 'av-dividir', dados: {id}}) : ''}</div>` : aviso('', 'A prova já abriu: não dá mais para trocar as questões. Para tirar uma questão da conta, anule.')}
@@ -526,8 +526,7 @@ tela('prof monitor coord admin', 'corrigir', 'Corrigir', ([id, al]) => {
   } else {
     const edita = s !== 'aberta';
     const conteudo = av.modo === 'pdf'
-      ? `<div class="correcao-pdf"><section class="cartao pilha" aria-label="Resolução enviada"><div class="linha-entre"><p class="texto"><strong>${esc(r.arquivo)}</strong></p>${btn('Abrir o arquivo', {ac: 'av-abrir-arquivo', dados: {nome: r.arquivo}, peq: true, icone: 'download'})}</div>
-          <div class="resposta-escrita texto-do-aluno">1) 6 · 8 = 10 · h, logo h = 4,8.\n2) (6 − 2) · 180° = 720°.\n3) Os triângulos são semelhantes, então os lados são proporcionais…</div><p class="menor texto-suave">Página 1 de 2 · enviada ${quando(r.em, r.hora).toLowerCase()}</p></section>
+      ? `<div class="correcao-pdf"><section class="cartao pilha" aria-label="Resolução enviada"><h2 class="titulo-3">Resolução de ${esc(primeiroNome(al))}</h2>${visorPdf({nome: r.arquivo || 'resolucao.pdf', titulo: `Resolução · ${av.titulo}`, paginas: 2, linhas: ['1) 6 · 8 = 10 · h, logo h = 4,8.', '2) (6 − 2) · 180° = 720°.', '3) Os triângulos são semelhantes, então os lados são proporcionais…'], altura: 460, marcas: r.nota != null ? [{t: `${r.nota} pts`, x: 62, y: 8, tom: r.nota >= 60 ? 'ok' : 'atencao'}] : []})}<p class="menor texto-suave">Enviada ${quando(r.em, r.hora).toLowerCase()}. Confira a resolução inteira e dê a nota ao lado.</p></section>
         <section class="cartao pilha"><h2 class="titulo-3">Nota da prova</h2>${edita ? `${avCampoNota('pdf', r.nota, 100)}${avCampoComent('pdf', r.coment)}` : `<p class="menor texto-suave">A nota é dada depois que a prova fechar.</p>`}</section></div>`
       : av.itens.map((it, i) => avQuestaoCorrigir(av, it, i + 1, r, edita)).join('');
     const botoes = !edita ? '' : prox
@@ -839,3 +838,6 @@ MAPA.push({grupo: 'Avaliações: Sônia, administração', quem: ['sonia', 'admi
   ['avaliacoes', 'Provas de todas as trilhas'], ['pedidos', 'Pedidos de questão: esperando'], ['pedidos/respondidos', 'Pedidos: respondidos'], ['pedido/pd1', 'Pedido de edição'], ['pedido/pd2', 'Pedido de remoção'],
   ['banco/combinatoria', 'Banco: aba Combinatória'], ['questao/C1', 'Questão com pedido'], ['correcao', 'Correção: todas as trilhas'],
 ]});
+
+MAPA.push({grupo: 'Prova em PDF: o aluno resolve', quem: ['lucas', 'aluno'], telas: [['prova/geo-l3', 'Aluno: lê o PDF e manda as fotos'], ['avaliacoes', 'Aluno: Provas e listas (aba Todas)']]});
+MAPA.push({grupo: 'Prova em PDF: professor e correção', quem: ['paulo', 'prof'], telas: [['montar/geo-l3', 'Professor: o PDF da prova no visualizador'], ['respostas/geo-l3', 'Respostas recebidas'], ['corrigir/geo-l3/ana', 'Corrigir a resolução no visualizador']]});

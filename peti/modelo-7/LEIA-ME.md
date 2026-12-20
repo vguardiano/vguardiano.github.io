@@ -1,6 +1,8 @@
 # Olimpo · protótipo 7
 
-Abra [o mapa de telas](index.html#/mapa). Clique em uma miniatura para abrir a tela com o perfil e o cenário dela. Use **Entrar como**, na faixa superior, para experimentar ações de outros perfis sobre a mesma turma. O menu da conta permite alternar os papéis associados à mesma pessoa.
+Abra [o mapa de telas](index.html#/mapa). Clique em uma miniatura para abrir a tela com o perfil e o cenário dela. Na entrada, digite só o **primeiro nome** (lucas, julia, helena, paulo, marta, sonia) com qualquer senha, ou use **Entrar como**, na faixa escura do alto. O botão com o seu nome, no rodapé do menu, permite alternar os papéis da mesma pessoa.
+
+Para abrir uma tela já com a pessoa e o tema: `index.html?s=lucas.aluno&tema=escuro#/boletim`.
 
 O cenário é maio de 2027 em uma turma fictícia. Cadastros, chamadas, respostas e notificações da demonstração ficam neste navegador. A faixa superior permite reiniciar os exemplos. As integrações com serviços externos partem de dados fictícios.
 
@@ -10,6 +12,16 @@ O cenário é maio de 2027 em uma turma fictícia. Cadastros, chamadas, resposta
 - **Avaliações**. Explore a montagem e a fila de correção como professora, depois abra o boletim, o histórico de respostas e a revisão de erros como aluno.
 - **Atendimento**. Abra Falar com a equipe como Lucas, selecione um assunto e envie o pedido. Troque para o perfil responsável e registre uma resposta. Confira o retorno no histórico e no sininho como aluno.
 - **Gestão**. Como Paulo, abra a ficha de um aluno e o acompanhamento da trilha. Como Sônia, experimente cadastro, importação, mudança de trilha e o encerramento de ano.
+
+## O que mudou na revisão da spec 149
+
+- Links sem sublinhado (só a cor e o peso); sublinhado só na classe `link-texto`, para frase corrida.
+- Menu lateral fixo, sem item marcado pela página; busca e notificações no alto, conta, trocar perfil e tema no rodapé. A barra de cima do app não existe mais.
+- Selos com um vocabulário só (`SELO_FRASES` em `js/nucleo.js`): o mesmo texto tem sempre a mesma cor. O que está normal fica quieto (ponto verde e texto); só o que pede olhar ganha fundo.
+- Calendário igual ao do site (`css/calendario.css` e `js/calendario.js` são cópias de `static/`).
+- Termos do aluno (não enviado, em análise, aceito; recusa com motivo) e Medalhas na ficha. Olimpíadas saiu.
+- Prova em PDF com o visualizador (`visorPdf`) no aluno, na montagem e na correção.
+- Pares de telas com a mesma faixa de abas: Frequência e Justificativas, Notas e Relatórios, Mensagens e Famílias.
 
 ## Referência para implementar no Peti-App
 

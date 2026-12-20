@@ -5,6 +5,12 @@ MAPA.unshift({grupo: 'Entrada e páginas comuns', quem: null, telas: [['entrar',
 MAPA.splice(1, 0, {grupo: 'Comum a todos (como Lucas, aluno)', quem: ['lucas', 'aluno'], telas: [['notificacoes', 'Notificações'], ['conta', 'Minha conta'], ['conta/senha', 'Trocar a senha'], ['conta/avisos', 'Avisos por e-mail'], ['ajuda', 'Ajuda'], ['busca/lista', 'Resultados da busca']]});
 MAPA.splice(2, 0, {grupo: 'Quem tem dois perfis (Júlia)', quem: ['julia', 'monitor'], telas: [['escolher', 'Escolher o perfil']]});
 
+/* As telas comuns vistas por cada perfil (o mesmo molde, com o que cada papel pode ver e fazer). */
+MAPA.push({grupo: 'Comum: como a equipe vê (Helena, professora)', quem: ['helena', 'prof'], telas: [['notificacoes', 'Notificações'], ['conta', 'Minha conta'], ['ajuda', 'Ajuda'], ['busca/lista', 'Resultados da busca'], ['estatisticas/alg-s1', 'Estatísticas da prova'], ['corrigir/alg-s1/lucas', 'Prova de um aluno (já corrigida)'], ['disciplina/com/provas', 'Disciplina: provas'], ['aluno/diego', 'Desempenho do aluno']]});
+MAPA.push({grupo: 'Comum: como a equipe vê (Paulo, coordenação)', quem: ['paulo', 'coord'], telas: [['notificacoes', 'Notificações'], ['conta', 'Minha conta'], ['ajuda', 'Ajuda'], ['busca/lista', 'Resultados da busca'], ['banco', 'Banco de questões'], ['nova-prova', 'Criar prova'], ['montar/alg-s2', 'Montar a prova'], ['corrigir/alg-l3/clara', 'Corrigir um aluno'], ['chamada/alg-13-1', 'Chamada de uma aula'], ['pedidos', 'Pedidos de questão']]});
+MAPA.push({grupo: 'Comum: como a administração vê (Sônia)', quem: ['sonia', 'admin'], telas: [['notificacoes', 'Notificações'], ['conta', 'Minha conta'], ['ajuda', 'Ajuda'], ['busca/lista', 'Resultados da busca'], ['aula/alg-13-1', 'Aula (visão do admin)'], ['chamada/alg-13-1', 'Chamada de uma aula'], ['acompanhamento', 'Acompanhamento'], ['nova-mensagem', 'Nova mensagem'], ['familias', 'Contato com as famílias'], ['familia/fm1', 'Família: contatos'], ['mensagem/m1', 'Mensagem enviada'], ['relatorios', 'Relatórios'], ['nova-prova', 'Criar prova'], ['montar/alg-s2', 'Montar a prova'], ['respostas/alg-s1', 'Respostas e notas de uma prova'], ['corrigir/alg-l3/clara', 'Corrigir um aluno'], ['estatisticas/alg-s1', 'Estatísticas da prova'], ['banco', 'Banco de questões']]});
+MAPA.push({grupo: 'Quem tem dois perfis: Paulo (professor e coordenação)', quem: ['paulo', 'prof'], telas: [['escolher', 'Escolher o perfil']]});
+
 const rotaMini = r => typeof r === 'function' ? r() : r;
 const totalTelas = () => soma(MAPA, g => g.telas.length);
 tela('livre', 'mapa', 'Todas as telas', ([filtro = '']) => {
@@ -30,8 +36,8 @@ function ligarMiniaturas() {              // desenha cada miniatura só quando e
     } catch (err) { console.error('Miniatura com erro:', n, err); html = `<p style="padding:24px">Erro ao desenhar ${esc(n)}</p>`; }
     S.ui = ui;
     const d = document.createElement('div'); d.inert = true;
-    d.innerHTML = html.replace(/ id="[^"]*"/g, '').replace(/ name="/g, ' data-name="');
-    d.style.transform = `scale(${el.clientWidth / 1280})`; el.append(d); tique();
+    d.innerHTML = html.replace(/ id="(?!cal|dados)[^"]*"/g, '').replace(/ name="/g, ' data-name="');
+    d.style.transform = `scale(${el.clientWidth / 1280})`; el.append(d); if (d.querySelector('#calendario') && typeof iniciarCalendario === 'function') iniciarCalendario(d); tique();
   }), {rootMargin: '400px'});
   $$('.mini .tela').forEach(e => olho.observe(e));
 }

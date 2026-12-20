@@ -73,6 +73,13 @@ function enFreqSeAceitar(f) {
   return t > 0 ? Math.round((t - (fr.perdeu - 1)) / t * 100) : 100;
 }
 
+/* "Esta semana" do início: as aulas da semana, uma linha cada, clicável. A agenda completa é o calendário. */
+function enSemanaHTML(os, seg) {
+  const dias = [0, 1, 2, 3, 4, 5, 6].map(i => somaDias(seg, i));
+  const aulas = os.flatMap(o => aulasDa(o.id)).filter(a => dias.includes(a.data)).sort((a, b) => (a.data + a.ini).localeCompare(b.data + b.ini));
+  return listaItens(aulas.map(a => ({titulo: `${SEM[diaDe(a.data)]}, ${dm(a.data)} · ${hr(a.ini)} · ${esc(of(a.of).nome)}`, txt: a.cancelada ? `Cancelada: ${esc(a.cancelada)}` : a.tema ? esc(a.tema) : 'Tema a definir', ir: `#/aula/${a.id}`, lado: a.cancelada ? selo('Cancelada') : !a.tema && !aulaPassou(a) ? selo('Sem tema') : a.data === HOJE ? selo('Hoje') : ''})), {vazioTxt: 'Nenhuma aula esta semana.'});
+}
+
 /* ---------- Bloco de destaque da próxima aula (um por tela) ---------- */
 function enDestaqueAula(a) {
   const o = of(a.of), agora = aulaAgora(a), l = o.link;
@@ -92,21 +99,6 @@ function enItemAula(a, os, cls = 'semana-aula') {
   return `<a class="semana-aula ${corDe(a.of)}${a.cancelada ? ' cancelada' : ''}" href="#/aula/${a.id}"><strong>${hr(a.ini)} · ${esc(o.nome)}</strong>${tr}<br>${a.cancelada ? `Cancelada: ${esc(a.cancelada)}` : a.tema ? esc(a.tema) : selo('Sem tema', 'atencao')}</a>`;
 }
 const enPlantoesDe = os => ehEnsino() ? (S.plantoes || []).filter(p => os.some(o => o.id === p.of)) : [];
-function enSemanaHTML(os, seg) {
-  const dias = [0, 1, 2, 3, 4].map(i => somaDias(seg, i)), aulas = os.flatMap(o => aulasDa(o.id)), pls = enPlantoesDe(os);
-  return `<div class="semana">${dias.map(d => {
-    const as = aulas.filter(a => a.data === d).sort((a, b) => a.ini.localeCompare(b.ini)), ps = pls.filter(p => p.data === d), fer = (S.feriados || []).find(f => f.data === d);
-    return `<div class="semana-dia${d === HOJE ? ' hoje' : ''}"><header><span>${SEM[diaDe(d)]}, ${dm(d)}</span>${d === HOJE ? '<span>hoje</span>' : ''}</header>${fer ? `<p class="menor texto-suave">Feriado: ${esc(fer.nome)}</p>` : ''}${as.map(a => enItemAula(a, os)).join('')}${ps.map(p => `<a class="semana-aula ${corDe(p.of)}" href="#/plantao/${p.id}"><strong>${hr(p.ini)} · Plantão</strong><br>${esc(of(p.of).nome)}: ${esc(p.tema)}</a>`).join('')}${!as.length && !ps.length && !fer ? '<p class="menor texto-suave">Sem aula</p>' : ''}</div>`;
-  }).join('')}</div>`;
-}
-function enMesHTML(os, ini) {
-  const mes = ini.slice(0, 7), fim = somaDias(isoDe(new Date(+ini.slice(0, 4), +ini.slice(5, 7), 0)), 0), aulas = os.flatMap(o => aulasDa(o.id)), pls = enPlantoesDe(os);
-  const dias = []; for (let d = segundaDa(ini); d <= fim || diaDe(d) !== 1; d = somaDias(d, 1)) dias.push(d);
-  return `<div class="mes">${['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'].map(x => `<div class="mes-cab">${x}</div>`).join('')}${dias.map(d => {
-    const as = aulas.filter(a => a.data === d).sort((a, b) => a.ini.localeCompare(b.ini)), fer = (S.feriados || []).find(f => f.data === d);
-    return `<div class="mes-dia${d.slice(0, 7) !== mes ? ' fora' : ''}${d === HOJE ? ' hoje' : ''}"><span class="n">${+d.slice(8)}</span>${d === HOJE ? '<span class="so-leitor"> (hoje)</span>' : ''}${fer ? `<span class="mes-item">${esc(fer.nome)}</span>` : ''}${as.map(a => enItemAula(a, os, 'mes-item')).join('')}${pls.filter(p => p.data === d).map(p => `<a class="mes-item ${corDe(p.of)}" href="#/plantao/${p.id}">${hr(p.ini)} Plantão</a>`).join('')}</div>`;
-  }).join('')}</div>`;
-}
 
 /* ---------- Início do professor e do monitor ---------- */
 tela('prof monitor', 'inicio', 'Início', () => {
@@ -302,13 +294,13 @@ function enPresencaHTML(a) {
   if (!enChamadaFeita(a)) return secao('Presença', aviso('atencao', `<strong>A chamada ainda não foi feita.</strong> Marque quem faltou durante ou logo depois da aula. Quem não for marcado conta como presente.<div class="acoes" style="margin-top:var(--e-3)">${btn('Fazer a chamada', {href: `#/chamada/${a.id}`, icone: 'presenca'})}</div>`));
   return secao(`Presença: ${al.length - fora.length} de ${al.length}`, fora.length ? tabela(['Faltou', 'Justificativa', ''], fora.map(p => { const f = faltaDe(p.id, a.id); return {ir: enLinkAluno(p.id), c: [enNome(p.id), enSeloJust(f), f.just?.status === 'analise' && resp ? btn('Responder', {ac: 'en-responder-just', dados: {id: f.id}, peq: true}) : '']}; })) : '<p class="texto">Todos participaram.</p>', {acao: link('Corrigir a chamada', `#/chamada/${a.id}`)});
 }
-tela(ENSINO, 'aula', 'Aula', ([id]) => {
+tela(ENSINO, 'aula', 'Aula', ([id, modo]) => {
   const a = S.aulas[id]; if (!a || !podeVerOferta(a.of)) return semAcesso.html();
-  const o = of(a.of), passou = aulaPassou(a), pode = enPodeEditar(o), podeMat = enPodeMaterial(o), lista = aulasDa(a.of), i = lista.indexOf(a), ant = lista[i - 1], prox = lista[i + 1];
+  const o = of(a.of), passou = aulaPassou(a), pode = enPodeEditar(o), editando = pode && modo === 'editar', podeMat = enPodeMaterial(o) && (editando || !pode), lista = aulasDa(a.of), i = lista.indexOf(a), ant = lista[i - 1], prox = lista[i + 1];
   const sub = (S.substituicoes || []).find(x => x.aula === id && x.status === 'aberta'), subOk = (S.substituicoes || []).find(x => x.aula === id && x.status === 'resolvida');
-  const acoes = !pode || passou || a.cancelada ? '' : `${btn('Mudar dia ou horário', {ac: 'en-remarcar', dados: {id}})}${papel() === 'prof' && !sub ? btn('Pedir substituição', {ac: 'en-substituicao', dados: {id}, icone: 'troca'}) : ''}${btn('Cancelar aula', {ac: 'en-cancelar-aula', dados: {id}, tipo: 'perigo'})}`;
-  const tema = pode ? `<form class="cartao pilha" data-envia="en-aula" data-id="${id}" novalidate><h2 class="subtitulo">Tema e observações</h2>${campo('Tema', entrada('tema', a.tema === 'Feriado' ? '' : a.tema, 'text', 'maxlength="160" placeholder="Ex.: Casa dos pombos"'), {ajuda: 'É o que os alunos veem na agenda.'})}${campo('Observações para a turma', area('desc', a.desc, 5, 'placeholder="O que vai ser visto, o que levar, o que ler antes"'))}<div class="acoes"><button class="btn">Salvar aula</button></div></form>`
-    : `<section class="cartao pilha"><h2 class="subtitulo">Tema e observações</h2>${definicoes([['Tema', enTema(a)], ['Observações', a.desc ? esc(a.desc) : '']])}<p class="menor texto-suave">Quem muda o tema é quem dá a disciplina: ${esc(nomeDe(o.prof))}.</p></section>`;
+  const acoes = !pode ? '' : !editando ? btn('Editar a aula', {ac: 'en-editar-aula', dados: {id}, tipo: 'principal', icone: 'caneta'}) : passou || a.cancelada ? btn('Concluir a edição', {ac: 'en-sair-edicao'}) : `${btn('Concluir a edição', {ac: 'en-sair-edicao'})}${btn('Mudar dia ou horário', {ac: 'en-remarcar', dados: {id}})}${papel() === 'prof' && !sub ? btn('Pedir substituição', {ac: 'en-substituicao', dados: {id}, icone: 'troca'}) : ''}${btn('Cancelar aula', {ac: 'en-cancelar-aula', dados: {id}, tipo: 'perigo'})}`;
+  const tema = editando ? `<form class="cartao pilha" data-envia="en-aula" data-id="${id}" novalidate><h2 class="subtitulo">Tema e observações</h2>${campo('Tema', entrada('tema', a.tema === 'Feriado' ? '' : a.tema, 'text', 'maxlength="160" placeholder="Ex.: Casa dos pombos"'), {ajuda: 'É o que os alunos veem na agenda.'})}${campo('Observações para a turma', area('desc', a.desc, 5, 'placeholder="O que vai ser visto, o que levar, o que ler antes"'))}<div class="acoes"><button class="btn">Salvar aula</button>${btn('Cancelar', {ac: 'en-sair-edicao'})}</div></form>`
+    : `<section class="cartao pilha"><h2 class="subtitulo">Sobre a aula</h2>${definicoes([['Tema', enTema(a)], ['O que vai ser visto', a.desc ? esc(a.desc) : '<span class="texto-suave">Ainda sem descrição.</span>']])}${pode ? '' : `<p class="menor texto-suave">Quem muda o tema é quem dá a disciplina: ${esc(nomeDe(o.prof))}.</p>`}</section>`;
   return `${cab(a.tema && !a.cancelada ? esc(a.tema) : a.cancelada ? 'Aula cancelada' : 'Aula sem tema', {rotulo: `${esc(o.nome)} · ${esc(S.trilhas[o.trilha].nome)}`, sub: `<span class="numero">${quando(a.data, a.ini)} às ${hr(a.fim)}</span>${a.extra ? ' · aula extra' : ''} · Professor: ${pessoa(o.prof)}${o.monitor ? ` · Monitor: ${pessoa(o.monitor)}` : ''}`, acoes, caminho: [['#/disciplina/' + o.id + '/aulas', `Aulas de ${o.nome}`], [null, dm(a.data)]]})}
   <div class="pilha-g">
   ${a.cancelada ? aviso('erro', `<strong>Aula cancelada.</strong> ${esc(a.cancelada)}${!passou && pode ? ` ${btn('Reativar a aula', {ac: 'en-reativar', dados: {id}, peq: true})}` : ''}`) : !a.tema ? aviso('atencao', `<strong>Falta o tema.</strong> Os alunos veem "Tema a definir" até ${pode ? 'você preencher' : 'o professor preencher'}.`) : ''}
@@ -316,20 +308,22 @@ tela(ENSINO, 'aula', 'Aula', ([id]) => {
   ${a.data === HOJE && !a.cancelada && !passou ? enDestaqueAula(a) : ''}
   <div class="aula-colunas">${tema}
     <div class="pilha-g">
-      <section class="pilha"><h2 class="subtitulo">Sala da aula</h2>${o.link ? `<div class="linha">${enBotaoMeet(o.link)}<span class="menor texto-suave">${esc(o.link)}</span></div>` : `<p class="texto texto-suave">A disciplina ainda não tem link do Meet.${pode ? ` ${link('Pôr o link', `#/disciplina/${o.id}/aulas`)}` : ''}</p>`}</section>
+      <section class="pilha"><h2 class="subtitulo">Sala da aula</h2>${o.link ? `<div class="linha">${enBotaoMeet(o.link)}${editando ? `<span class="menor texto-suave">${esc(o.link)}</span>` : ''}</div>` : `<p class="texto texto-suave">A disciplina ainda não tem link do Meet.${editando ? ` ${link('Pôr o link', `#/disciplina/${o.id}/aulas`)}` : ''}</p>`}</section>
       ${enVideoHTML(a) ? `<section class="pilha"><h2 class="subtitulo">Vídeo da aula</h2>${enVideoHTML(a)}</section>` : ''}
-      <section class="pilha"><div class="linha-entre"><h2 class="subtitulo">Materiais <span class="contagem">${a.materiais.length}</span></h2>${podeMat && !a.cancelada ? btn('Adicionar material', {ac: 'en-material', dados: {id}, icone: 'mais'}) : ''}</div>${enMateriaisHTML(a, podeMat)}</section>
+      <section class="pilha"><div class="linha-entre"><h2 class="subtitulo">Materiais <span class="contagem">${a.materiais.length}</span></h2>${podeMat && editando && !a.cancelada ? btn('Adicionar material', {ac: 'en-material', dados: {id}, icone: 'mais'}) : ''}</div>${enMateriaisHTML(a, podeMat)}</section>
     </div>
   </div>
   ${enPresencaHTML(a)}
   <nav class="linha-entre" aria-label="Outras aulas">${ant ? link(`‹ Aula anterior (${dm(ant.data)})`, `#/aula/${ant.id}`) : '<span></span>'}${prox ? link(`Próxima aula (${dm(prox.data)}) ›`, `#/aula/${prox.id}`) : ''}</nav>
   </div>`;
 });
+ACOES['en-editar-aula'] = d => ir(`#/aula/${d.id}/editar`);
+ACOES['en-sair-edicao'] = () => ir(`#/aula/${(location.hash.split('/')[2] || '')}`);
 ENVIA['en-aula'] = (d, f) => {
   if (!d.tema?.trim()) return avisar('Escreva o tema da aula.', {tom: 'erro'});
   const a = S.aulas[f.dataset.id]; a.tema = d.tema.trim(); a.desc = (d.desc || '').trim();
   registrar('Aulas', `Salvou o tema da aula de ${dm(a.data)} de ${ofNome(a.of)}`);
-  refazer(); avisar('Aula salva. Os alunos já veem o tema.');
+  refazer(); ir(`#/aula/${a.id}`); avisar('Aula salva. Os alunos já veem o tema.');
 };
 ACOES['en-material'] = async d => {
   const a0 = d.id ? S.aulas[d.id] : null, o = of(a0 ? a0.of : d.of), padrao = a0 || proximaAula(o.id) || aulasDa(o.id).filter(x => !x.cancelada).pop();
@@ -424,21 +418,15 @@ ENVIA['en-chamada'] = (d, f) => {
 };
 
 /* ---------- Agenda ---------- */
-tela(ENSINO, 'agenda', 'Agenda', ([modo = 'semana', n = '0']) => {
-  const os = enOfertas(), k = parseInt(n, 10) || 0, mes = modo === 'mes';
-  const titulo = papel() === 'coord' ? 'Agenda da trilha' : papel() === 'admin' ? 'Agenda' : 'Agenda de aulas';
-  let corpo, periodo;
-  if (mes) { const b = new Date(+HOJE.slice(0, 4), +HOJE.slice(5, 7) - 1 + k, 1), ini = isoDe(b); periodo = `${MESES[b.getMonth()][0].toUpperCase()}${MESES[b.getMonth()].slice(1)} de ${b.getFullYear()}`; corpo = enMesHTML(os, ini); }
-  else { const seg = somaDias(segundaDa(HOJE), k * 7); periodo = `Semana ${semanaDe(seg)} · ${dm(seg)} a ${dm(somaDias(seg, 4))}`; corpo = enSemanaHTML(os, seg); }
-  const base = `#/agenda/${mes ? 'mes' : 'semana'}`;
+tela(ENSINO, 'agenda', 'Agenda', ([modo = 'semana']) => {
+  const os = enOfertas(), titulo = papel() === 'coord' ? 'Agenda da trilha' : papel() === 'admin' ? 'Agenda' : 'Agenda de aulas';
+  const ev = os.flatMap(o => aulasDa(o.id).map(a => ({id: a.id, data: a.data, inicio: a.ini, fim: a.fim, disciplina: o.nome, rotulo: papel() === 'coord' || papel() === 'admin' ? ofNome(o.id) : o.nome, cancelada: !!a.cancelada, tema: a.tema || '', titulo: a.tema || 'Sem tema', cor: corVar(o.id), url: `#/aula/${a.id}`})));
+  const ids = os.map(o => o.id);
+  for (const p of (S.plantoes || []).filter(p => ids.includes(p.of))) ev.push({id: p.id, data: p.data, inicio: p.ini, fim: p.fim, disciplina: of(p.of).nome, rotulo: `Plantão · ${of(p.of).nome}`, cancelada: false, tema: p.tema, titulo: p.tema, cor: corVar(p.of), url: `#/disciplina/${p.of}/plantoes`});
   const semT = enSemTema(os, 14).length;
-  return `${cab(titulo, {sub: `Clique numa aula para abrir.${ehEnsino() ? ' Os plantões também aparecem aqui.' : ''}`})}
-  <div class="pilha-g">
-    <div class="linha-entre">${abas('#/agenda', [['', 'Semana'], ['mes', 'Mês']], mes ? 'mes' : '')}${enSeletorTrilha()}</div>
-    ${semT ? aviso('atencao', `${plural(semT, 'aula', 'aulas')} das próximas duas semanas ${semT === 1 ? 'está' : 'estão'} sem tema. Elas aparecem com o selo "Sem tema".`) : ''}
-    <div class="linha-entre"><h2 class="subtitulo">${periodo}${k === 0 ? ` <span class="contagem">${mes ? 'este mês' : 'esta semana'}</span>` : ''}</h2><div class="acoes">${btn(mes ? 'Mês anterior' : 'Semana anterior', {href: `${base}/${k - 1}`, icone: 'volta'})}${k ? btn('Hoje', {href: `${base}/0`}) : ''}${btn(mes ? 'Próximo mês' : 'Próxima semana', {href: `${base}/${k + 1}`})}</div></div>
-    ${os.length ? corpo : vazio('Nenhuma disciplina para mostrar', papel() === 'admin' ? 'Escolha outra trilha no filtro.' : 'Quando você tiver disciplina, as aulas aparecem aqui.')}
-  </div>`;
+  return `${cab(titulo, {sub: `Clique numa aula para abrir. Plantões também aparecem aqui.`, acoes: enSeletorTrilha()})}
+  <div class="pilha-g">${semT ? aviso('atencao', `${plural(semT, 'aula', 'aulas')} das próximas duas semanas ${semT === 1 ? 'está' : 'estão'} sem tema.`) : ''}
+    ${os.length ? calendarioHTML(ev, {modo}) : vazio('Nenhuma disciplina para mostrar', papel() === 'admin' ? 'Escolha outra trilha no filtro.' : 'Quando você tiver disciplina, as aulas aparecem aqui.')}</div>`;
 });
 
 /* ---------- Frequência ---------- */
@@ -706,9 +694,9 @@ MAPA.push({grupo: 'Ensino: professora (Helena)', quem: ['helena', 'prof'], telas
   ['inicio', 'Início da professora'],
   ['disciplina/alg', 'Disciplina: Mural'], ['disciplina/alg/aulas', 'Disciplina: Aulas (a de hoje em destaque)'], ['disciplina/com/aulas', 'Disciplina: Aulas com uma sem tema'],
   ['disciplina/alg/provas', 'Disciplina: Provas e listas'], ['disciplina/alg/alunos', 'Disciplina: Alunos'], ['disciplina/alg/materiais', 'Disciplina: Materiais'], ['disciplina/alg/plano', 'Disciplina: Plano de aulas'],
-  ['aula/alg-13-1', 'Aula de hoje'], ['aula/com-13-1', 'Aula sem tema'], ['aula/alg-12-1', 'Aula passada com presença'], ['aula/com-10-1', 'Aula cancelada (feriado)'], ['aula/alg-14-1', 'Aula futura sem tema'],
+  ['aula/alg-13-1', 'Aula de hoje (visão do aluno, com botão Editar)'], ['aula/alg-13-1/editar', 'Aula de hoje: editando'], ['aula/com-13-1', 'Aula sem tema'], ['aula/alg-12-1', 'Aula passada com presença'], ['aula/com-10-1', 'Aula cancelada (feriado)'], ['aula/alg-14-1', 'Aula futura sem tema'],
   ['chamada/alg-13-1', 'Chamada da aula de hoje'], ['chamada/alg-12-2', 'Chamada já feita'], ['chamada/alg-15-1', 'Chamada que ainda não abriu'], ['chamada/com-10-1', 'Chamada de aula cancelada'],
-  ['agenda', 'Agenda da semana'], ['agenda/semana/1', 'Agenda: próxima semana'], ['agenda/mes', 'Agenda do mês'],
+  ['agenda', 'Agenda da semana'], ['agenda/mes', 'Agenda do mês'], ['agenda/dia', 'Agenda do dia'],
   ['frequencia', 'Frequência por aluno'], ['frequencia/disciplinas', 'Frequência por disciplina'], ['frequencia/alunos/com', 'Frequência de uma disciplina'],
   ['justificativas', 'Justificativas em análise'], ['justificativas/aceitas', 'Justificativas aceitas'], ['justificativas/recusadas', 'Justificativas recusadas'],
   ['duvidas', 'Dúvidas sem resposta'], ['duvidas/respondidas', 'Dúvidas respondidas'], ['duvida/d2', 'Dúvida sobre uma questão'], ['duvida/d1', 'Dúvida já respondida'],

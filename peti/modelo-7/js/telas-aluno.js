@@ -82,11 +82,10 @@ function alSeloFalta(f) {
   return selo(f.dispensa ? 'Sem justificativa' : 'Prazo encerrado', f.dispensa ? '' : 'erro');
 }
 
-/* Dúvidas, olimpíadas, mensagens */
+/* Dúvidas e mensagens */
 const alDuvidas = () => (S.duvidas || []).filter(d => d.aluno === alMe()).sort((a, b) => (b.em + b.hora).localeCompare(a.em + a.hora));
 const AL_DUV = {aberta: ['Esperando resposta', 'atencao'], respondida: ['Respondida', 'destaque'], resolvida: ['Resolvida', 'ok']};
 const alSeloDuvida = d => d.status === 'respondida' && !d.lidaAluno ? selo('Resposta nova', 'destaque') : selo(...AL_DUV[d.status]);
-const alOlimpiadas = () => (S.olimpiadas || []).filter(o => o.trilhas?.includes(eu().trilha) || o.inscritos?.[alMe()]).sort((a, b) => a.data.localeCompare(b.data));
 const alInsc = o => o.inscritos?.[alMe()] || null;
 const alFaltaAut = o => { const i = alInsc(o); return !!(i && o.autorizacao && !i.autorizado); };
 function alSeloOlimp(o) {
@@ -126,13 +125,11 @@ PENDENCIAS.aluno.push(() => {
   for (const o of minhasOfertas()) if (emAlerta(me, o.id)) { const f = frequencia(me, o.id); v.push({nivel: 'erro', titulo: `Sua frequência em ${o.nome} está em ${f.pct}%`, txt: `O mínimo é ${FREQ_MIN()}%. Justifique as faltas que tiveram motivo e não perca as próximas aulas.`, link: '#/faltas', acao: 'Ver as faltas'}); }
   for (const av of alAbertas()) { const d = alDiasAte(av); v.push({nivel: d <= 1 ? 'erro' : d <= 3 ? 'atencao' : 'neutro', titulo: av.titulo, txt: `${of(av.of).nome} · entregue ${alPrazoTxt(av)} (${faltaTxt(alJanela(av).fim)})`, link: `#/prova/${av.id}`, acao: alRascunho(av.id) ? 'Continuar' : 'Fazer'}); }
   for (const f of alMinhasFaltas().filter(alPodeJustificar)) { const a = S.aulas[f.aula], d = difDias(HOJE, alPrazoJust(f)); v.push({nivel: d <= 1 ? 'erro' : 'atencao', titulo: `Justifique a falta de ${of(a.of).nome}`, txt: `Aula de ${quando(a.data, a.ini).toLowerCase()}. Dá para justificar até ${dm(alPrazoJust(f))}.`, link: `#/justificar/${f.id}`, acao: 'Justificar'}); }
-  for (const o of alOlimpiadas().filter(o => alFaltaAut(o) && !alInsc(o).autArquivo && o.data >= HOJE)) v.push({nivel: 'atencao', titulo: `Falta a autorização do responsável: ${o.nome}`, txt: `Sem ela você não faz a prova de ${dm(o.data)}.`, link: `#/olimpiada/${o.id}`, acao: 'Enviar'});
   const falta = camposFaltando(eu());
-  if (falta.length) v.push({nivel: 'atencao', titulo: `Sua ficha está sem: ${falta.join(', ')}`, txt: 'A coordenação precisa desses dados para a sua matrícula e para as olimpíadas.', link: '#/ficha', acao: 'Ver a ficha'});
+  if (falta.length) v.push({nivel: 'atencao', titulo: `Sua ficha está sem: ${falta.join(', ')}`, txt: 'A coordenação precisa desses dados para a sua matrícula.', link: '#/ficha', acao: 'Ver a ficha'});
   for (const d of alDuvidas().filter(d => d.status === 'respondida' && !d.lidaAluno)) v.push({nivel: 'neutro', titulo: `Sua dúvida foi respondida: ${d.titulo}`, txt: of(d.of)?.nome || '', link: `#/duvida/${d.id}`, acao: 'Ler a resposta'});
   for (const av of alAvs().filter(a => a.tipo === 'simulado' && alSit(a) === 'proxima' && difDias(HOJE, alJanela(a).ini.slice(0, 10)) <= 10)) v.push({nivel: 'neutro', titulo: `${av.titulo} está chegando`, txt: alJanelaTxt(alJanela(av)), link: `#/prova/${av.id}`, acao: 'Ver'});
   for (const p of (S.plantoes || []).filter(p => p.inscritos.includes(me) && p.data >= HOJE && difDias(HOJE, p.data) <= 2 && minhasOfertasIds().includes(p.of))) v.push({nivel: 'neutro', titulo: `Plantão de ${of(p.of).nome}: ${quando(p.data, p.ini).toLowerCase()}`, txt: p.tema, link: `#/disciplina/${p.of}/plantoes`, acao: 'Ver'});
-  for (const o of alOlimpiadas().filter(o => !alInsc(o) && o.inscricaoAte >= HOJE && difDias(HOJE, o.inscricaoAte) <= 21)) v.push({nivel: 'neutro', titulo: `Inscrições abertas: ${o.nome}`, txt: `Até ${dm(o.inscricaoAte)}. A prova é ${quando(o.data).toLowerCase()}.`, link: `#/olimpiada/${o.id}`, acao: 'Ver'});
   for (const m of mensagensDoAluno().filter(m => !m.prioridade && alNaoLida(m))) v.push({nivel: 'neutro', titulo: `Mensagem da coordenação: ${m.titulo}`, link: `#/mensagem/${m.id}`, acao: 'Ler'});
   return v;
 });
@@ -141,25 +138,31 @@ function alCartaoDisc(o, velha = false) {
   const me = alMe(), f = frequencia(me, o.id), m = media(me, o.id), a = velha ? null : proximaAula(o.id), n = velha ? 0 : alAbertas().filter(x => x.of === o.id).length;
   const corpo = velha
     ? `<p class="menor">Média final: <strong class="numero">${nota10(m)}</strong> · terminou em ${esc(o.final || '')}</p>`
-    : `<p class="menor">${a ? `Próxima aula: <strong>${quando(a.data, a.ini).toLowerCase()}</strong>` : 'Sem aulas marcadas'}</p>${barraFreq(f.pct, {rotulo: `Frequência em ${o.nome}`})}<p class="menor">Média até agora: <strong class="numero">${nota10(m)}</strong></p>${n ? `<div class="linha-p">${selo(`${plural(n, 'prova aberta', 'provas abertas')}`, 'atencao')}</div>` : ''}`;
+    : `<p class="menor">${a ? `Próxima aula: <strong>${quando(a.data, a.ini).toLowerCase()}</strong>` : 'Sem aulas marcadas'}</p>${barraFreq(f.pct, {rotulo: `Frequência em ${o.nome}`})}<p class="menor">Média até agora: <strong class="numero">${nota10(m)}</strong></p>${n ? `<p class="menor"><strong>${plural(n, 'prova aberta', 'provas abertas')}</strong></p>` : ''}`;
   return cartaoLink({ir: `#/disciplina/${o.id}`, titulo: esc(o.nome), txt: velha ? esc(trilhaNome(o.trilha)) : `${esc(nomeDe(o.prof))}${o.monitor ? ` · monitoria: ${esc(primeiroNome(o.monitor))}` : ''}`, cor: corDe(o.id), corpo});
 }
 const alSaudacao = () => +AGORA.slice(0, 2) < 12 ? 'Bom dia' : +AGORA.slice(0, 2) < 18 ? 'Boa tarde' : 'Boa noite';
 
+/* Card "Tem aula hoje?": se tem, a aula mais próxima de hoje; se não, diz isso e mostra a próxima. */
+function alCartaoAulaHoje() {
+  const hoje = minhasOfertas().flatMap(o => aulasDa(o.id)).filter(a => a.data === HOJE && !a.cancelada).sort((a, b) => a.ini.localeCompare(b.ini));
+  const falta = hoje.filter(a => a.fim > AGORA), a = falta[0], prox = alProxAula();
+  const moldura = (rotulo, titulo, txt, acoes) => `<section class="bloco-destaque pilha" aria-label="Aula de hoje"><p class="rotulo">${rotulo}</p><h2 class="subtitulo">${titulo}</h2><p class="texto">${txt}</p><div class="linha">${acoes}</div></section>`;
+  if (a) { const o = of(a.of), agora = aulaAgora(a);
+    return moldura(agora ? `Você tem aula agora · até ${hr(a.fim)}` : `Você tem aula hoje · começa em ${contador(`${a.data}T${a.ini}`)}`, `${esc(o.nome)} · ${esc(a.tema) || 'tema a definir'}`,
+      `${hr(a.ini)} às ${hr(a.fim)}, pelo Google Meet · ${esc(nomeDe(o.prof))}${falta.length > 1 ? `<br><span class="menor">Depois dela, mais ${plural(falta.length - 1, 'aula hoje', 'aulas hoje')}.</span>` : ''}`,
+      `${alBotaoAula(a, {destaque: true})}${alPodeEntrar(a) || alPresente(a) ? link('Ver os materiais', `#/aula/${a.id}`) : ''}`); }
+  if (prox) { const o = of(prox.of);
+    return moldura(hoje.length ? 'As aulas de hoje já terminaram' : 'Hoje você não tem aula', `Próxima: ${esc(o.nome)}`, `${quando(prox.data, prox.ini)}, às ${hr(prox.ini)} · ${esc(prox.tema) || 'tema a definir'}`, btn('Ver a aula', {href: `#/aula/${prox.id}`, tipo: 'destaque'})); }
+  return vazio('Nenhuma aula marcada', 'Quando houver aula nas suas disciplinas, ela aparece aqui.');
+}
 tela('aluno', 'inicio', 'Início', () => {
   const recados = mensagensDoAluno().filter(m => m.prioridade && alNaoLida(m));
-  const a = alProxAula(), o = a && of(a.of);
-  const destaque = a ? `<section class="bloco-destaque pilha" aria-label="Próxima aula">
-      <p class="rotulo">${aulaAgora(a) ? 'Acontecendo agora' : `Próxima aula · ${quando(a.data, a.ini).toLowerCase()}${a.data === HOJE ? ` · começa em ${contador(`${a.data}T${a.ini}`)}` : ''}`}</p>
-      <h2 class="subtitulo">${esc(o.nome)} · ${esc(a.tema) || 'tema a definir'}</h2>
-      <p class="texto texto-suave">${hr(a.ini)} às ${hr(a.fim)}, pelo Google Meet · ${esc(nomeDe(o.prof))}${a.materiais.length ? ` · ${plural(a.materiais.length, 'material', 'materiais')} para ler antes` : ''}</p>
-      <div class="linha">${alBotaoAula(a, {destaque: true})}${alPodeEntrar(a) || alPresente(a) ? link('Ver os materiais da aula', `#/aula/${a.id}`) : ''}</div></section>` : '';
   return `${cab(`${alSaudacao()}, ${esc(primeiroNome(alMe()))}`, {sub: `${SEMANA_LONGA[diaDe(HOJE)]}, ${+HOJE.slice(8)} de ${MESES[+HOJE.slice(5, 7) - 1]} · semana ${SEMANA_ATUAL} de 36 · ${esc(trilhaNome(eu().trilha))}`})}
   <div class="pilha-g">
-    ${recados.map(m => `<section class="bloco-recado" aria-label="Mensagem importante da coordenação"><p class="rotulo">Mensagem importante da coordenação · ${quando(m.data, m.hora).toLowerCase()}</p><h2 class="subtitulo">${esc(m.titulo)}</h2><p class="texto">${esc(m.txt)}</p><div class="linha">${btn('Li e entendi', {ac: 'al-li', dados: {id: m.id}})}<a class="link" href="#/mensagem/${m.id}">Abrir a mensagem</a></div></section>`).join('')}
-    ${destaque}
-    ${secao('Para fazer', listaPend(pendencias(), {vazioTxt: 'Nenhuma prova aberta, nenhuma falta para justificar.'}), {acao: link('Ver provas e listas', '#/avaliacoes')})}
-    ${secao('Minhas disciplinas', `<div class="grade">${minhasOfertas().map(x => alCartaoDisc(x)).join('')}</div>`, {acao: link('Ver a agenda da semana', '#/agenda')})}
+    ${recados.map(m => `<section class="bloco-recado" aria-label="Mensagem importante da coordenação"><p class="rotulo">Mensagem importante da coordenação · ${quando(m.data, m.hora).toLowerCase()}</p><h2 class="subtitulo">${esc(m.titulo)}</h2><p class="texto">${esc(m.txt)}</p><div class="linha">${btn('Li e entendi', {ac: 'al-li', dados: {id: m.id}})}${btn('Abrir a mensagem', {href: `#/mensagem/${m.id}`})}</div></section>`).join('')}
+    <div class="lado"><div class="pilha-g">${secao('Para fazer', listaPend(pendencias(), {vazioTxt: 'Nenhuma prova aberta, nenhuma falta para justificar.'}), {acao: link('Ver provas e listas', '#/avaliacoes')})}</div><aside>${alCartaoAulaHoje()}</aside></div>
+    ${secao('Minhas disciplinas', `<div class="grade">${minhasOfertas().map(x => alCartaoDisc(x)).join('')}</div>`, {acao: link('Ver a agenda', '#/agenda')})}
   </div>`;
 });
 ACOES['al-li'] = d => {
@@ -297,42 +300,37 @@ function alItensDia(d) {
     if (av.tipo === 'simulado' && j.ini.slice(0, 10) === d) v.push({h: j.ini.slice(11), t: `${hr(j.ini.slice(11))} · ${av.titulo.split(' · ')[0]}`, sub: of(av.of).nome, ir: alLinkAv(av), cor: corDe(av.of)});
     if (av.tipo === 'lista' && j.fim.slice(0, 10) === d) v.push({h: '23:59', t: `Prazo · ${av.titulo.split(' · ')[0]}`, sub: of(av.of).nome, ir: alLinkAv(av), cor: corDe(av.of)});
   }
-  for (const o of alOlimpiadas().filter(o => o.data === d)) v.push({h: o.hora, t: `${hr(o.hora)} · ${o.nome}`, sub: alInsc(o) ? 'Você está inscrito' : 'Olimpíada', ir: `#/olimpiada/${o.id}`, cor: 'cor-ger'});
   for (const p of (S.plantoes || []).filter(p => p.data === d && minhasOfertasIds().includes(p.of))) v.push({h: p.ini, t: `${hr(p.ini)} · Plantão de ${of(p.of).nome}`, sub: p.inscritos.includes(me) ? 'Você está inscrito' : p.tema, ir: `#/disciplina/${p.of}/plantoes`, cor: corDe(p.of)});
   return v.sort((a, b) => a.h.localeCompare(b.h));
 }
 const alFeriado = d => (S.feriados || []).find(f => f.data === d);
-function alSemana(n) {
-  const seg = somaDias(segundaDa(HOJE), n * 7), dias = [0, 1, 2, 3, 4].map(i => somaDias(seg, i)), fds = [5, 6].map(i => somaDias(seg, i));
-  const itensFds = fds.flatMap(d => alItensDia(d).map(i => ({...i, d})));
-  return `<div class="linha-entre"><p class="subtitulo">Semana ${semanaDe(seg)} · ${dm(seg)} a ${dm(fds[1])}</p><div class="linha-p">${btn('Anterior', {href: `#/agenda/semana/${n - 1}`, peq: true, icone: 'volta'})}${n ? btn('Esta semana', {href: '#/agenda/semana/0', peq: true}) : ''}${btn('Próxima', {href: `#/agenda/semana/${n + 1}`, peq: true, icone: 'seta'})}</div></div>
-  <div class="semana">${dias.map(d => { const fer = alFeriado(d); return `<div class="semana-dia${d === HOJE ? ' hoje' : ''}"><header><span>${SEM[diaDe(d)]}, ${dm(d)}</span>${d === HOJE ? '<span>hoje</span>' : ''}</header>${fer ? `<p class="menor texto-suave">Feriado: ${esc(fer.nome)}</p>` : ''}${alItensDia(d).map(i => `<a class="semana-aula ${i.cor}${i.canc ? ' cancelada' : ''}" href="${i.ir}">${esc(i.t)}<br><span class="texto-suave">${esc(i.sub)}</span></a>`).join('') || (fer ? '' : '<p class="menor texto-suave">Sem aula</p>')}</div>`; }).join('')}</div>
-  ${itensFds.length ? secao('No fim de semana', listaItens(itensFds.map(i => ({titulo: esc(i.t), txt: `${SEMANA_LONGA[diaDe(i.d)]}, ${dm(i.d)} · ${esc(i.sub)}`, ir: i.ir})))) : ''}`;
-}
-function alMes(n) {
-  const base = dataDe(HOJE.slice(0, 8) + '01'); base.setMonth(base.getMonth() + n);
-  const ini = isoDe(base), mes = ini.slice(0, 7), comeco = segundaDa(ini);
-  const fimMes = isoDe(new Date(base.getFullYear(), base.getMonth() + 1, 0, 12)), semanas = Math.ceil((difDias(comeco, fimMes) + 1) / 7);
-  const dias = Array.from({length: semanas * 7}, (_, i) => somaDias(comeco, i));
-  return `<div class="linha-entre"><p class="subtitulo">${MESES[base.getMonth()][0].toUpperCase() + MESES[base.getMonth()].slice(1)} de ${base.getFullYear()}</p><div class="linha-p">${btn('Anterior', {href: `#/agenda/mes/${n - 1}`, peq: true, icone: 'volta'})}${n ? btn('Este mês', {href: '#/agenda/mes/0', peq: true}) : ''}${btn('Próximo', {href: `#/agenda/mes/${n + 1}`, peq: true, icone: 'seta'})}</div></div>
-  <div class="mes" role="grid" aria-label="Calendário do mês">${['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'].map(x => `<div class="mes-cab">${x}</div>`).join('')}${dias.map(d => { const fer = alFeriado(d); return `<div class="mes-dia${d.slice(0, 7) !== mes ? ' fora' : ''}${d === HOJE ? ' hoje' : ''}"><span class="n">${+d.slice(8)}</span>${d === HOJE ? '<span class="so-leitor"> (hoje)</span>' : ''}${fer ? `<span class="menor texto-suave"> ${esc(fer.nome)}</span>` : ''}${alItensDia(d).filter(i => !i.canc).map(i => `<a class="mes-item ${i.cor}" href="${i.ir}" title="${esc(i.t + ' · ' + i.sub)}">${esc(i.t)}</a>`).join('')}</div>`; }).join('')}</div>`;
-}
-tela('aluno', 'agenda', 'Agenda', ([modo = 'semana', n = '0']) => {
-  const k = parseInt(n, 10) || 0;
-  return `${cab('Agenda', {sub: 'Aulas, prazos de listas, simulados, plantões e olimpíadas. Clique em qualquer item para abrir.'})}
-  ${abas('#/agenda', [['semana', 'Semana'], ['mes', 'Mês']], modo === 'mes' ? 'mes' : 'semana')}
-  <div class="pilha">${modo === 'mes' ? alMes(k) : alSemana(k)}<p class="menor texto-suave">A cor só ajuda a achar a disciplina: o nome sempre aparece escrito. Feriados não têm aula e não contam na frequência.</p></div>`;
+const alEventosCal = () => {
+  const v = [];
+  for (const o of minhasOfertas()) for (const a of aulasDa(o.id)) v.push({id: a.id, data: a.data, inicio: a.ini, fim: a.fim, disciplina: o.nome, rotulo: o.nome, cancelada: !!a.cancelada, tema: a.tema || '', titulo: a.tema || '', cor: corVar(o.id), url: `#/aula/${a.id}`});
+  for (const av of alAvs().filter(a => a.tipo === 'simulado')) { const j = alJanela(av); v.push({id: av.id, data: j.ini.slice(0, 10), inicio: j.ini.slice(11), fim: j.fim.slice(0, 10) === j.ini.slice(0, 10) ? j.fim.slice(11) : '23:00', disciplina: of(av.of).nome, rotulo: `Simulado · ${of(av.of).nome}`, cancelada: false, tema: av.titulo, titulo: av.titulo, cor: corVar(av.of), url: alLinkAv(av)}); }
+  for (const p of (S.plantoes || []).filter(p => minhasOfertasIds().includes(p.of))) v.push({id: p.id, data: p.data, inicio: p.ini, fim: p.fim, disciplina: of(p.of).nome, rotulo: `Plantão · ${of(p.of).nome}`, cancelada: false, tema: p.tema, titulo: p.tema, cor: corVar(p.of), url: `#/disciplina/${p.of}/plantoes`});
+  return v;
+};
+tela('aluno', 'agenda', 'Agenda', ([modo = 'semana']) => {
+  const prazos = alAvs().filter(a => a.tipo === 'lista' && alJanela(a).fim.slice(0, 10) >= HOJE).sort((a, b) => alJanela(a).fim.localeCompare(alJanela(b).fim)).slice(0, 5);
+  return `<div class="pilha-g">${cab('Agenda', {sub: 'Aulas, simulados e plantões. Clique em um item para abrir.'})}
+  ${calendarioHTML(alEventosCal(), {modo})}
+  ${secao('Próximos prazos de listas', listaItens(prazos.map(a => ({titulo: esc(a.titulo), txt: `${esc(of(a.of).nome)} · até ${quandoDT(alJanela(a).fim).toLowerCase()}`, ir: alLinkAv(a)})), {vazioTxt: 'Nenhum prazo de lista por enquanto.'}))}</div>`;
 });
 
 /* ---------- Provas e listas ---------- */
-tela('aluno', 'avaliacoes', 'Provas e listas', ([aba = 'abertas']) => {
-  const v = alAvs().sort((a, b) => b.ini.localeCompare(a.ini));
-  const g = {abertas: alAbertas(), proximas: v.filter(a => alSit(a) === 'proxima').reverse(), entregues: v.filter(a => ['entregue', 'correcao'].includes(alSit(a)) || (alSit(a) === 'perdida' && !a.gabarito)), corrigidas: v.filter(a => a.gabarito)};
-  const vazios = {abertas: ['Nada para fazer agora', 'Você está em dia. Quando abrir uma lista ou simulado, ela aparece aqui e no sininho.'], proximas: ['Nenhuma prova marcada', 'As próximas provas aparecem aqui assim que o professor publicar.'], entregues: ['Nada esperando correção', 'O que você entregar fica aqui até a nota sair.'], corrigidas: ['Nenhuma prova corrigida ainda', 'Quando o professor liberar as notas, elas aparecem aqui.']};
-  const lista = g[aba] || g.abertas;
-  return `${cab('Provas e listas', {sub: 'Listas valem peso 1 e simulados valem peso 2 na média. Clique numa linha para fazer, ver o que enviou ou ver a correção.', acoes: btn('Revisar meus erros', {href: '#/revisar', icone: 'revisar'})})}
-  ${abas('#/avaliacoes', [['abertas', 'Abertas', g.abertas.length], ['proximas', 'Próximas', g.proximas.length], ['entregues', 'Entregues', g.entregues.length], ['corrigidas', 'Corrigidas']], aba)}
-  ${lista.length ? tabela(['Prova', 'Disciplina', 'Prazo', 'Situação', ['Nota']], lista.map(a => ({c: [`${esc(a.titulo)}${alPrazo(a) ? `<br><span class="menor texto-suave">Horário especial para você</span>` : ''}${alRascunho(a.id) && alSit(a) === 'aberta' ? `<br><span class="menor texto-suave">Você já começou</span>` : ''}`, esc(of(a.of).nome), alPrazoTxt(a), alSeloAv(a), nota10(notaAv(a, alMe()))], ir: alLinkAv(a)}))) : vazio(...(vazios[aba] || vazios.abertas))}`;
+/* Mesmo molde da tela da equipe (Provas e listas): título, busca, abas com "Todas" primeiro, tabela com a linha clicável. */
+const AL_ABAS = [['', 'Todas'], ['abertas', 'Abertas'], ['proximas', 'Próximas'], ['entregues', 'Entregues'], ['corrigidas', 'Corrigidas']];
+tela('aluno', 'avaliacoes', 'Provas e listas', ([aba = '']) => {
+  const todas = S.avaliacoes.filter(a => alAvs().includes(a));        // Todas: na ordem em que foram cadastradas
+  const g = {'': todas, abertas: alAbertas(), proximas: todas.filter(a => alSit(a) === 'proxima'), entregues: todas.filter(a => ['entregue', 'correcao'].includes(alSit(a)) || (alSit(a) === 'perdida' && !a.gabarito)), corrigidas: todas.filter(a => a.gabarito)};
+  const vazios = {'': ['Nenhuma prova ou lista ainda', 'Quando o professor publicar uma prova ou lista, ela aparece aqui e no sininho.'], abertas: ['Nada para fazer agora', 'Você está em dia. Quando abrir uma lista ou simulado, ela aparece aqui e no sininho.'], proximas: ['Nenhuma prova marcada', 'As próximas provas aparecem aqui assim que o professor publicar.'], entregues: ['Nada entregue ainda', 'O que você entregar fica aqui até a correção.'], corrigidas: ['Nenhuma prova corrigida ainda', 'Depois que o monitor corrigir e o professor liberar a nota, você vê a correção aqui.']};
+  const lista = g[aba] || g[''];
+  return `${cab('Provas e listas', {sub: 'Listas valem peso 1 e simulados valem peso 2 na média. A linha leva a fazer, ao que você enviou ou à correção.', acoes: btn('Revisar meus erros', {href: '#/revisar', icone: 'revisar'})})}
+  <div class="filtros-linha">${buscador('Buscar por título ou disciplina')}</div>
+  ${abas('#/avaliacoes', AL_ABAS.map(([id, t]) => [id, t, (g[id] || []).length]), aba)}
+  ${lista.length ? tabela(['Prova ou lista', 'Tipo', 'Prazo', 'Situação', ['Nota']], lista.map(a => ({ir: alLinkAv(a), busca: `${a.titulo} ${of(a.of).nome} ${TIPO[a.tipo]}`, c: [`<strong>${esc(a.titulo)}</strong><br><span class="menor texto-suave">${esc(of(a.of).nome)}${alPrazo(a) ? ' · horário especial para você' : ''}${alRascunho(a.id) && alSit(a) === 'aberta' ? ' · você já começou' : ''}</span>`, `${TIPO[a.tipo]}<br><span class="menor texto-suave">${MODO[a.modo]}</span>`, alPrazoTxt(a), alSeloAv(a), nota10(notaAv(a, alMe()))]}))) : vazio(...(vazios[aba] || vazios['']))}
+  ${semResultado('Nenhuma prova com esse nome nesta aba.')}`;
 });
 
 /* ---------- Fazer a prova: questão por questão, página inteira ou PDF ---------- */
@@ -350,7 +348,7 @@ function alProvaAberta(av) {
   const prazo = horas < 24 ? aviso('atencao', `<strong>Falta pouco:</strong> o prazo termina ${quandoDT(j.fim).toLowerCase()}. Depois disso o site não recebe mais.`) : '';
   const esp = j.especial ? aviso('', `<strong>Horário especial para você:</strong> ${alJanelaTxt(j)}. ${eu().sabatista ? 'Você guarda o sábado, e a coordenação marcou outro horário.' : 'A coordenação registrou tempo extra para você.'}`) : '';
   if (av.modo === 'pdf') return `${topo}${prazo}${esp}<div class="grade-2">
-    <section class="cartao pilha"><h2 class="subtitulo">1. Abra a prova</h2><p class="texto">Resolva no caderno ou numa folha. Pode imprimir, se quiser.</p><div>${btn('Abrir a prova (PDF)', {ac: 'al-abrir-pdf', dados: {nome: av.pdf || 'prova.pdf'}, icone: 'download'})}</div></section>
+    <section class="cartao pilha"><h2 class="subtitulo">1. Leia a prova</h2><p class="texto">Resolva no caderno ou numa folha. Se preferir, baixe ou imprima.</p>${visorPdf({nome: av.pdf || 'prova.pdf', titulo: av.titulo, paginas: 3, linhas: ['Questão 1. Resolva o que se pede, justificando cada passo.', 'Questão 2. Mostre todos os cálculos na folha de resposta.'], altura: 440})}<div class="linha-p">${btn('Baixar o PDF', {ac: 'al-baixar-pdf', dados: {nome: av.pdf || 'prova.pdf'}, icone: 'download'})}${btn('Imprimir', {ac: 'al-imprimir', icone: 'imprimir'})}</div></section>
     <form class="cartao pilha" data-envia="al-entregar-pdf" data-id="${av.id}"><h2 class="subtitulo">2. Mande a sua resolução</h2><p class="texto">Tire uma foto de cada página, com boa luz e a folha inteira aparecendo. Pode mandar várias fotos ou um PDF só.</p>${arquivo('arquivo', 'Escolher fotos ou PDF', '.pdf,.jpg,.jpeg,.png').replace('<input type="file"', '<input type="file" multiple')}<p class="menor texto-suave">Até o fim do prazo, dá para trocar o arquivo.</p><div class="acoes"><button class="btn">Entregar</button></div></form></div>`;
   if (av.modo === 'pagina') return `${topo}${prazo}${esp}<div class="pilha">${av.itens.map((it, i) => alQuestao(av, it, i + 1, and)).join('')}</div><div class="acoes">${btn('Entregar', {ac: 'al-entregar', dados: {id: av.id}, tipo: 'principal'})}</div>`;
   const i = Math.max(0, Math.min(and.i || 0, tot - 1));
@@ -393,6 +391,7 @@ function alLigarRascunho() {
 }
 TELAS['aluno/prova'].depois = alLigarRascunho;
 ACOES['al-ir-q'] = d => { const and = alAnd(d.av); and.i = +d.i; refazer(); };
+ACOES['al-baixar-pdf'] = d => avisar(`${d.nome} baixado (simulação).`);
 ACOES['al-abrir-pdf'] = d => janela({titulo: esc(d.nome), ok: 'Fechar', cancelar: '', corpo: '<div class="resolucao centro pilha"><p class="texto"><strong>O PDF abre aqui.</strong></p><p class="menor texto-suave">No site, dá para ler nesta janela, baixar ou imprimir.</p></div>'});
 function alConcluir(av, dados) {
   (S.respostas[av.id] ||= {})[alMe()] = {em: HOJE, hora: AGORA, corrPor: null, itens: {}, ...dados};
@@ -657,54 +656,6 @@ ACOES['al-reenviar-just'] = async d => {
   f.just = null; refazer();
 };
 
-/* ---------- Olimpíadas ---------- */
-tela('aluno', 'olimpiadas', 'Olimpíadas', () => {
-  const v = alOlimpiadas(), prox = v.filter(o => o.data >= HOJE), foram = v.filter(o => o.data < HOJE).reverse();
-  return `${cab('Olimpíadas', {sub: 'As olimpíadas que a sua trilha prepara. Inscreva-se aqui: a coordenação cuida do resto e avisa sobre local e transporte.'})}
-  <div class="pilha-g">${secao('Próximas', tabela(['Olimpíada', 'Prova', 'Inscrição até', 'Situação'], prox.map(o => ({c: [esc(o.nome), `${quando(o.data, o.hora)}`, dm(o.inscricaoAte), alSeloOlimp(o)], ir: `#/olimpiada/${o.id}`})), {vazioTxt: 'Nenhuma olimpíada marcada para a sua trilha.'}))}
-  ${foram.length ? secao('Já aconteceram', tabela(['Olimpíada', 'Data', 'Resultado'], foram.map(o => ({c: [esc(o.nome), dma(o.data), alSeloOlimp(o)], ir: `#/olimpiada/${o.id}`})))) : ''}</div>`;
-});
-tela('aluno', 'olimpiada', 'Olimpíada', ([id]) => {
-  const o = alOlimpiadas().find(x => x.id === id); if (!o) return alNaoAchou('Esta olimpíada não existe ou não é da sua trilha.', ['#/olimpiadas', 'Ver as olimpíadas']);
-  const i = alInsc(o), passou = o.data < HOJE, aberta = o.inscricaoAte >= HOJE && !passou, res = o.resultado?.[alMe()];
-  let estado;
-  if (res) estado = aviso('ok', `<strong>Seu resultado: ${esc(res)}.</strong> Parabéns pela participação!`);
-  else if (passou) estado = aviso('', i ? 'A prova já aconteceu. O resultado aparece aqui quando a organização divulgar.' : 'Você não participou desta olimpíada.');
-  else if (i && alFaltaAut(o)) estado = i.autArquivo ? aviso('', `<strong>Autorização enviada ${dm(i.autEm || HOJE)}.</strong> A coordenação está conferindo. Você recebe um aviso.`)
-    : `${aviso('atencao', '<strong>Falta a autorização do responsável.</strong> Sem ela você não faz a prova. Peça para o seu responsável assinar o modelo e mande a foto aqui.')}<form class="cartao pilha" data-envia="al-autorizacao" data-id="${id}"><div class="linha">${btn('Baixar o modelo de autorização', {ac: 'al-modelo-aut', dados: {id}, icone: 'download'})}</div>${campo('Foto da autorização assinada', arquivo('arquivo', 'Escolher foto ou PDF'))}<div class="acoes"><button class="btn">Mandar a autorização</button></div></form>`;
-  else if (i) estado = aviso('ok', `<strong>Você está inscrito</strong> desde ${dm(i.em)}. A coordenação manda os detalhes perto da data.`);
-  else if (aberta) estado = `${aviso('', `Inscrições abertas até <strong>${quando(o.inscricaoAte).toLowerCase()}</strong>.${o.autorizacao ? ' Esta olimpíada pede autorização assinada pelo responsável.' : ''}`)}<div class="acoes">${btn('Quero me inscrever', {ac: 'al-inscrever', dados: {id}, tipo: 'principal'})}</div>`;
-  else estado = aviso('', `As inscrições terminaram em ${dm(o.inscricaoAte)}.`);
-  return `${cab(esc(o.nome), {rotulo: 'Olimpíada', caminho: [['#/olimpiadas', 'Olimpíadas'], [null, o.nome]], acoes: alSeloOlimp(o)})}
-  <div class="lado"><div class="pilha-g">${estado}${o.desc ? secao('Como é a prova', `<p class="texto">${esc(o.desc)}</p>`) : ''}
-    ${!passou ? secao('Para treinar', `<p class="texto">Refaça as questões que você errou e mande dúvidas para a monitoria. ${link('Revisar meus erros', '#/revisar')} · ${link('Plantões de dúvida', '#/plantoes')}</p>`) : ''}</div>
-  <aside class="cartao pilha">${definicoes([['Data da prova', `${quando(o.data, o.hora)}`], ['Local', esc(o.local)], ['Inscrição até', dma(o.inscricaoAte)], ['Autorização do responsável', o.autorizacao ? 'Precisa' : 'Não precisa']])}${i && aberta ? `<p class="menor">${btn('Cancelar a inscrição', {ac: 'al-desinscrever', dados: {id}, peq: true})}</p>` : ''}</aside></div>`;
-});
-ACOES['al-inscrever'] = async d => {
-  const o = S.olimpiadas.find(x => x.id === d.id); if (!o || alInsc(o)) return;
-  if (!await confirmar(`Inscrever-se na ${esc(o.nome)}?`, `A prova é ${quando(o.data, o.hora).toLowerCase()}, em ${esc(o.local)}.${o.autorizacao ? ' Depois você manda a autorização assinada pelo responsável.' : ''}`, 'Inscrever-me')) return;
-  (o.inscritos ||= {})[alMe()] = o.autorizacao ? {em: HOJE, autorizado: false} : {em: HOJE};
-  const c = S.trilhas[eu().trilha]?.coord;
-  if (c) notificar(c, 'Nova inscrição em olimpíada', `${eu().nome} · ${o.nome}`, `#/olimpiada/${o.id}`, 'coord');
-  registrar('Olimpíadas', `${eu().nome} se inscreveu na ${o.nome}`);
-  refazer(); avisar(o.autorizacao ? 'Inscrição feita. Falta mandar a autorização do responsável.' : 'Inscrição feita.');
-};
-ACOES['al-desinscrever'] = async d => {
-  const o = S.olimpiadas.find(x => x.id === d.id); if (!o || !alInsc(o)) return;
-  if (!await confirmar('Cancelar a inscrição?', `Você sai da lista da ${esc(o.nome)}. Até ${dm(o.inscricaoAte)}, dá para se inscrever de novo.`, 'Cancelar a inscrição', {perigo: true, cancelar: 'Manter'})) return;
-  delete o.inscritos[alMe()]; registrar('Olimpíadas', `${eu().nome} cancelou a inscrição na ${o.nome}`);
-  refazer(); avisar('Inscrição cancelada.');
-};
-ACOES['al-modelo-aut'] = d => { const o = S.olimpiadas.find(x => x.id === d.id); return janela({titulo: 'Modelo de autorização', ok: 'Fechar', cancelar: '', corpo: `<div class="resolucao"><p>Eu, ____________________, responsável por <strong>${esc(eu().nome)}</strong>, autorizo a participação na <strong>${esc(o?.nome || '')}</strong>, ${o ? quando(o.data, o.hora).toLowerCase() : ''}, em ${esc(o?.local || '')}.</p><p>Assinatura: ____________________ &nbsp; Data: ___/___/_____</p></div><p class="menor texto-suave">No site, este modelo abre em PDF para imprimir. Também vale escrever à mão numa folha com o mesmo texto.</p>`}); };
-ENVIA['al-autorizacao'] = (v, f) => {
-  const o = S.olimpiadas.find(x => x.id === f.dataset.id), i = o && alInsc(o); if (!i) return;
-  if (!v.arquivo) return avisar('Escolha a foto da autorização assinada.', {tom: 'erro'});
-  Object.assign(i, {autArquivo: v.arquivo, autEm: HOJE});
-  const c = S.trilhas[eu().trilha]?.coord;
-  if (c) notificar(c, 'Autorização de olimpíada para conferir', `${eu().nome} · ${o.nome}`, `#/olimpiada/${o.id}`, 'coord');
-  refazer(); avisar('Autorização enviada. A coordenação vai conferir.');
-};
-
 /* ---------- Mensagens da coordenação ---------- */
 tela('aluno', 'mensagens', 'Mensagens', () => {
   const v = mensagensDoAluno();
@@ -755,13 +706,14 @@ tela('aluno', 'ficha', 'Minha ficha', () => {
   const pedidos = (S.alPedidosFicha || []).filter(x => x.aluno === p.id);
   const bloco = (t, pares) => `<section class="cartao pilha"><h2 class="titulo-3">${t}</h2>${definicoes(pares)}</section>`;
   return `${cab('Minha ficha', {sub: 'O que a coordenação tem de você. Para mudar e-mail, telefone e escola, use Minha conta. O resto só a coordenação muda: peça a correção.', caminho: [['#/boletim', 'Boletim'], [null, 'Minha ficha']], acoes: `${btn('Editar meus contatos', {href: '#/conta'})}${btn('Pedir correção', {ac: 'al-pedir-correcao', tipo: 'principal'})}`})}
-  <div class="pilha-g">${falta.length ? aviso('atencao', `<strong>Faltam dados: ${falta.join(', ')}.</strong> A coordenação precisa deles para a matrícula e para inscrever você nas olimpíadas. Peça a correção ou mande pela Minha conta.`) : ''}
+  <div class="pilha-g">${falta.length ? aviso('atencao', `<strong>Faltam dados: ${falta.join(', ')}.</strong> A coordenação precisa deles para a matrícula. Peça a correção ou mande pela Minha conta.`) : ''}
   <div class="grade-2">
     ${bloco('Você', [['Nome', esc(p.nome)], ['Nascimento', p.nasc ? `${dma(p.nasc)} (${idade(p.nasc)} anos)` : dado('', 'nascimento')], ['CPF', dado(p.cpf, 'CPF')], ['E-mail', esc(p.email)], ['Telefone', dado(p.tel, 'telefone')]])}
     ${bloco('Escola', [['Escola', dado(p.escola, 'escola')], ['Rede', esc(p.rede)], ['Série', esc(p.serie)], ['Trilha no NES', esc(trilhaNome(p.trilha))], ['Entrou em', dma(p.ingresso)]])}
     ${bloco('Responsável', [['Nome', esc(p.respNome)], ['Parentesco', esc(p.respPar)], ['Telefone', dado(p.respTel, 'telefone do responsável')], ['E-mail', esc(p.respEmail)], ['Emergência', `${esc(p.emergNome)} · ${esc(p.emergTel)}`]])}
-    ${bloco('Endereço e autorizações', [['Endereço', `${esc(p.rua)}, ${esc(p.bairro)}`], ['Cidade', `${esc(p.cidade)} · ${esc(p.cep)}`], ['Termo de matrícula', p.termo ? 'Assinado' : dado('', 'termo assinado')], ['Uso de imagem', p.imagem ? 'Autorizado' : 'Não autorizado'], ['Atendimento', [p.sabatista ? 'Guarda o sábado: provas em outro horário' : '', p.especial ? 'Tempo extra em simulados' : ''].filter(Boolean).join('<br>') || 'Nenhum']])}
+    ${bloco('Endereço e autorizações', [['Endereço', `${esc(p.rua)}, ${esc(p.bairro)}`], ['Cidade', `${esc(p.cidade)} · ${esc(p.cep)}`], ['Termos assinados', tePend(p) ? `${selo(`${tePend(p)} pendente${tePend(p) > 1 ? 's' : ''}`, 'atencao')} ${link('Enviar', '#/termos')}` : 'Os três foram aceitos'], ['Uso de imagem', p.imagem ? 'Autorizado' : 'Não autorizado'], ['Atendimento', [p.sabatista ? 'Guarda o sábado: provas em outro horário' : '', p.especial ? 'Tempo extra em simulados' : ''].filter(Boolean).join('<br>') || 'Nenhum']])}
   </div>
+  ${teMedalhas(p, true)}
   <p class="menor texto-suave">Dados de saúde e as anotações da equipe ficam só com a coordenação e não aparecem aqui. Se precisar mudar algo sobre saúde, fale direto com a coordenação.</p>
   ${pedidos.length ? secao('Pedidos de correção', listaItens(pedidos.map(x => ({titulo: `${esc(x.campoNome)}: ${esc(x.txt)}`, txt: `Enviado ${quando(x.em).toLowerCase()}`, lado: selo('Esperando a coordenação', 'atencao')})))) : ''}</div>`;
 });
@@ -785,7 +737,6 @@ BUSCA_FONTES.push(() => {
   if (papel() !== 'aluno') return [];
   return [
     ...alDuvidas().map(d => ({t: d.titulo, sub: `${of(d.of)?.nome || ''} · ${AL_DUV[d.status][0]}`, ir: `#/duvida/${d.id}`, tipo: 'Dúvida'})),
-    ...alOlimpiadas().map(o => ({t: o.nome, sub: `${dma(o.data)} · ${o.local}`, ir: `#/olimpiada/${o.id}`, tipo: 'Olimpíada'})),
     ...mensagensDoAluno().map(m => ({t: m.titulo, sub: `Coordenação · ${dm(m.data)}`, ir: `#/mensagem/${m.id}`, tipo: 'Mensagem'})),
     ...alMinhasFaltas().map(f => { const a = S.aulas[f.aula]; return {t: `Falta em ${of(a.of).nome}`, sub: `${dma(a.data)} · ${f.just ? AL_JUST[f.just.status][0] : 'sem justificativa'}`, ir: `#/justificar/${f.id}`, tipo: 'Falta'}; }),
     ...alMeusCert().map(c => ({t: `Certificado · ${trilhaNome(c.trilha)}`, sub: `${c.horas} horas`, ir: `#/certificados/${c.id}`, tipo: 'Certificado'})),
@@ -803,8 +754,8 @@ MAPA.push({grupo: 'Aluno: Lucas (PETI 3 Regular)', quem: ['lucas', 'aluno'], tel
   ['disciplina/alg', 'Disciplina: mural'], ['disciplina/alg/aulas', 'Disciplina: aulas'], ['disciplina/alg/provas', 'Disciplina: provas e listas'],
   ['disciplina/alg/materiais', 'Disciplina: materiais com "já vi"'], ['disciplina/alg/plantoes', 'Disciplina: plantões de dúvida'], ['disciplina/valg', 'Disciplina encerrada (só leitura)'],
   ['aula/alg-13-1', 'Aula de agora, com "Entrar na aula"'], ['aula/geo-13-1', 'Aula em que faltou'], ['aula/alg-12-1', 'Aula passada, com vídeo e materiais'], ['aula/tn-13-2', 'Aula sem link do Meet ainda'],
-  ['agenda', 'Agenda da semana'], ['agenda/semana/1', 'Agenda: semana que vem'], ['agenda/mes', 'Agenda do mês'],
-  ['avaliacoes', 'Provas e listas: abertas'], ['avaliacoes/proximas', 'Provas e listas: próximas'], ['avaliacoes/entregues', 'Provas e listas: entregues'], ['avaliacoes/corrigidas', 'Provas e listas: corrigidas'],
+  ['agenda', 'Agenda da semana'], ['agenda/mes', 'Agenda do mês'], ['agenda/dia', 'Agenda do dia'], ['agenda/ano', 'Agenda do ano'],
+  ['avaliacoes', 'Provas e listas: todas'], ['avaliacoes/abertas', 'Provas e listas: abertas'], ['avaliacoes/proximas', 'Provas e listas: próximas'], ['avaliacoes/entregues', 'Provas e listas: entregues'], ['avaliacoes/corrigidas', 'Provas e listas: corrigidas'],
   ['prova/alg-l3', 'Prova questão por questão (com rascunho)'], ['prova/com-l3', 'Prova em página inteira'], ['prova/geo-l3', 'Prova em PDF, com envio de foto'],
   ['prova/tn-l2', 'Prova que ainda não abriu'], ['prova/geo-l2', 'Prova já entregue'],
   ['enviada/alg-l2', 'Comprovante do envio'], ['resultado/tn-s1', 'Correção com nota e resolução'], ['resultado/geo-s1', 'Correção de prova em PDF'], ['resultado/com-l2', 'Entregue, em correção'],
@@ -813,12 +764,12 @@ MAPA.push({grupo: 'Aluno: Lucas (PETI 3 Regular)', quem: ['lucas', 'aluno'], tel
   ['boletim', 'Boletim'], ['boletim/alg', 'Boletim de uma disciplina'], ['boletim/anteriores', 'Boletim: anteriores'],
   ['faltas', 'Faltas'], ['justificar/f-lucas-geo-13-1', 'Justificar falta (formulário)'], ['justificar/f-lucas-com-12-1', 'Justificativa em análise'],
   ['justificar/f-lucas-alg-5-2', 'Justificativa aceita'], ['justificar/f-lucas-com-4-1', 'Justificativa não aceita'], ['justificar/f-lucas-tn-9-2', 'Prazo para justificar encerrado'],
-  ['olimpiadas', 'Olimpíadas'], ['olimpiada/oba', 'Olimpíada com inscrição aberta'], ['olimpiada/obmep', 'Olimpíada: inscrito'], ['olimpiada/canguru', 'Olimpíada com resultado'],
+  
   ['mensagens', 'Mensagens da coordenação'], ['mensagem/m1', 'Mensagem com "Li e entendi"'],
   ['certificados', 'Certificados'], ['certificados/ct1', 'Certificado para imprimir'], ['declaracao', 'Declaração de frequência'], ['declaracao/matricula', 'Declaração de matrícula'], ['ficha', 'Minha ficha'],
 ]});
 MAPA.push({grupo: 'Aluno: outros casos', quem: ['julia', 'aluno'], telas: [['inicio', 'Júlia, aluna do PETI 3 Avançado'], ['disciplina/alga/provas', 'Júlia: provas de Álgebra'], ['prova/alga-l2', 'Júlia: lista aberta'], ['duvidas', 'Júlia: nenhuma dúvida (vazio)'], ['revisar/tna', 'Júlia: revisar Teoria dos Números']]});
-MAPA.push({grupo: 'Aluno: Ravi (Pré-PETI)', quem: ['ravi', 'aluno'], telas: [['inicio', 'Ravi: início com a ficha incompleta'], ['ficha', 'Ravi: ficha com CPF faltando'], ['olimpiada/canguru', 'Ravi: menção honrosa'], ['disciplinas/anteriores', 'Ravi: nenhuma anterior (vazio)'], ['certificados', 'Ravi: sem certificado (vazio)']]});
+MAPA.push({grupo: 'Aluno: Ravi (Pré-PETI)', quem: ['ravi', 'aluno'], telas: [['inicio', 'Ravi: início com a ficha incompleta'], ['ficha', 'Ravi: ficha com CPF faltando'], ['disciplinas/anteriores', 'Ravi: nenhuma anterior (vazio)'], ['certificados', 'Ravi: sem certificado (vazio)']]});
 MAPA.push({grupo: 'Aluno: horário especial e autorização', quem: ['ana', 'aluno'], telas: [['prova/geo-s2', 'Ana (sabatista): simulado em outro horário']]});
 MAPA.push({grupo: 'Aluno: tempo extra', quem: ['joao', 'aluno'], telas: [['prova/geo-s2', 'João: simulado com tempo extra']]});
-MAPA.push({grupo: 'Aluno: frequência baixa', quem: ['bruna', 'aluno'], telas: [['inicio', 'Bruna: frequência abaixo do mínimo'], ['faltas', 'Bruna: faltas'], ['olimpiada/obmep', 'Bruna: falta a autorização do responsável']]});
+MAPA.push({grupo: 'Aluno: frequência baixa', quem: ['bruna', 'aluno'], telas: [['inicio', 'Bruna: frequência abaixo do mínimo'], ['faltas', 'Bruna: faltas']]});

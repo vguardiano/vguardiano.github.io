@@ -26,14 +26,6 @@ EXTRAS.push(s => {
       respostas: [{por: 'renato', em: '2027-05-04', hora: '09:00', txt: 'Coloquei uma lista extra no mural da disciplina. Comece pelos problemas 1 a 5.'}]},
   ];
 
-  /* Olimpíadas: inscrição, autorização do responsável, local e resultado. */
-  s.olimpiadas = [
-    {id: 'obmep', nome: 'OBMEP 2027 · 1ª fase', data: '2027-06-01', hora: '14:30', inscricaoAte: '2027-05-14', local: 'Escola de cada aluno', trilhas: ['p3r', 'p3a', 'p2r', 'p2a'], autorizacao: true, inscritos: {lucas: {em: '2027-04-20', autorizado: true}, julia: {em: '2027-04-21', autorizado: true}, bruna: {em: '2027-05-02', autorizado: false}, diego: {em: '2027-04-25', autorizado: true}}, resultado: null, desc: 'Prova objetiva de 20 questões, 2h30. Leve lápis, borracha e caneta preta.'},
-    {id: 'oba', nome: 'Olimpíada Alagoana de Matemática', data: '2027-06-19', hora: '08:00', inscricaoAte: '2027-05-28', local: 'Campus A. C. Simões, Bloco 3', trilhas: ['p3r', 'p3a', 'p2r', 'p2a', 'pre'], autorizacao: true, inscritos: {ana: {em: '2027-05-05', autorizado: true}}, resultado: null, desc: 'Prova discursiva com 6 problemas, 4h. A coordenação organiza o transporte de quem pedir.'},
-    {id: 'simulado-obm', nome: 'Simulado presencial OBM', data: '2027-05-15', hora: '08:00', inscricaoAte: '2027-05-12', local: 'Campus A. C. Simões, Bloco 3', trilhas: ['p3r'], autorizacao: false, inscritos: {lucas: {em: '2027-05-04'}, pedro: {em: '2027-05-04'}, marina: {em: '2027-05-05'}}, resultado: null, desc: 'Treino com prova antiga, na mesma duração da prova de verdade.'},
-    {id: 'canguru', nome: 'Canguru de Matemática 2027', data: '2027-03-18', hora: '09:00', inscricaoAte: '2027-02-26', local: 'Escola de cada aluno', trilhas: ['p3r', 'p2r', 'pre'], autorizacao: false, inscritos: {lucas: {em: '2027-02-20'}, ravi: {em: '2027-02-21'}, alice: {em: '2027-02-22'}}, resultado: {lucas: 'Medalha de bronze', ravi: 'Menção honrosa', alice: 'Participação'}, desc: ''},
-  ];
-
   /* Acompanhamento pela coordenação: alunos em risco, com plano, contatos e retorno marcado.
      O que é sigiloso (o encaminhamento ao apoio psicológico) só a coordenação da trilha e o admin veem. */
   s.casos = [

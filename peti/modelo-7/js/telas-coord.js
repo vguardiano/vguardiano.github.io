@@ -47,7 +47,6 @@ const coQuemVe = c => { const t = S.pessoas[c.aluno]?.trilha, co = S.trilhas[t]?
 const coCab = (t, op) => cab(t, op);
 const coImprimeTopo = t => `<p class="impressao-so rotulo">${esc(S.config?.instituicao || 'NES')} · ${esc(S.config?.programa || 'PETI 2027')} · ${esc(t)} · impresso em ${dma(HOJE)}</p>`;
 const coSitOlimp = o => o.resultado ? ['Resultado lançado', 'ok'] : o.data < HOJE ? ['Falta o resultado', 'atencao'] : o.inscricaoAte >= HOJE ? ['Inscrições abertas', 'ok'] : ['Inscrições fechadas', ''];
-const coOlimps = () => (S.olimpiadas || []).filter(o => papel() === 'admin' || o.trilhas.some(t => minhasTrilhas().includes(t))).sort((a, b) => a.data.localeCompare(b.data));
 const coInscritos = o => Object.keys(o.inscritos || {}).filter(a => S.pessoas[a] && (papel() === 'admin' || minhasTrilhas().includes(S.pessoas[a].trilha))).sort((a, b) => nomeDe(a).localeCompare(nomeDe(b)));
 const coSemAutorizacao = o => o.autorizacao ? coInscritos(o).filter(a => !o.inscritos[a].autorizado) : [];
 const coMensagens = () => S.avisos.filter(a => a.trilha && minhasTrilhas().includes(a.trilha)).sort((a, b) => (b.data + b.hora).localeCompare(a.data + a.hora));
@@ -67,8 +66,6 @@ PENDENCIAS.coord.push(() => {
   for (const o of os.filter(o => !o.prof)) v.push({nivel: 'erro', titulo: `${o.nome} (${coTNome(o.trilha)}) está sem professor`, link: '#/equipe', acao: 'Ver a equipe'});
   for (const o of os) { const st = coSemTema(o); if (st.length && o.prof) v.push({nivel: 'atencao', titulo: `${nomeDe(o.prof)}: ${plural(st.length, 'aula sem tema', 'aulas sem tema')} nos próximos 7 dias`, txt: `${o.nome} · ${quando(st[0].data, st[0].ini)}`, link: `#/pessoa/${o.prof}/disciplinas`, acao: 'Ver as aulas'}); }
   for (const f of coAtrasadas(ids)) { const o = of(f.av.of); v.push({nivel: 'atencao', titulo: `Correção atrasada: ${f.av.titulo}`, txt: `${o.nome} · ${plural(f.faltam.length, 'entrega', 'entregas')} sem nota · encerrou há ${difDias(f.av.fim.slice(0, 10), HOJE)} dias · ${nomeDe(o.monitor || o.prof)}`, link: '#/correcao', acao: 'Ver a correção'}); }
-  for (const o of coOlimps().filter(o => o.inscricaoAte >= HOJE && coDiasAte(o.inscricaoAte) <= 3)) v.push({nivel: 'atencao', titulo: `Inscrição na ${o.nome} fecha ${quando(o.inscricaoAte).toLowerCase()}`, txt: `${plural(coInscritos(o).length, 'aluno inscrito', 'alunos inscritos')} das suas trilhas`, link: `#/olimpiada/${o.id}`, acao: 'Ver os inscritos'});
-  for (const o of coOlimps().filter(o => o.data >= HOJE)) { const f = coSemAutorizacao(o); if (f.length) v.push({nivel: 'atencao', titulo: `${plural(f.length, 'autorização falta', 'autorizações faltam')} para a ${o.nome}`, nomes: f.slice(0, 4).map(a => [nomeDe(a), `#/pessoa/${a}`]), link: `#/olimpiada/${o.id}/autorizacoes`, acao: 'Cobrar a família'}); }
   const inc = fichasIncompletas().filter(p => ts.includes(p.trilha));
   if (inc.length) v.push({nivel: 'neutro', titulo: `${plural(inc.length, 'ficha incompleta', 'fichas incompletas')}`, nomes: inc.slice(0, 4).map(p => [p.nome, `#/pessoa/${p.id}/dados`]), link: '#/alunos/incompleta', acao: 'Completar'});
   return v;
@@ -86,7 +83,7 @@ tela('coord', 'inicio', 'Início', () => {
   ${secao('O que precisa de você', listaPend(p, {vazioTxt: 'Nenhum aluno em risco sem acompanhamento, nenhuma aula sem professor.'}))}
   ${secao(ts.length > 1 ? 'As trilhas em números' : 'A trilha em números', numeros([{valor: al.length, rotulo: 'Alunos', href: '#/alunos'}, {valor: `${freq}%`, rotulo: 'Frequência média', href: '#/relatorio/frequencia'}, {valor: risco, rotulo: `Abaixo de ${FREQ_MIN()}%`, href: '#/alunos/risco'}, {valor: nota10(ms.length ? soma(ms, x => x) / ms.length : null), rotulo: 'Média geral', href: '#/notas'}]))}
   ${secao('Disciplinas', tabela(['Disciplina', 'Professor', 'Próxima aula', ['Frequência'], ['Média'], ['Para corrigir']], os.map(o => { const a = proximaAula(o.id), c = soma(filaCorrecao([o.id]), x => x.faltam.length); return {ir: `#/disciplina/${o.id}`, c: [`${esc(o.nome)}${ts.length > 1 ? ` <span class="menor texto-suave">· ${esc(coTNome(o.trilha))}</span>` : ''}`, pessoa(o.prof), a ? `${quando(a.data, a.ini)}${a.tema ? '' : ' ' + selo('sem tema', 'atencao')}` : '—', `${freqOferta(o.id)}%`, nota10(mediaOferta(o.id)), c]}; })))}
-  ${secao('Atalhos', `<div class="grade-3">${cartaoLink({ir: '#/acompanhamento', titulo: 'Acompanhamento', txt: `${plural(abertos, 'caso aberto', 'casos abertos')}. Plano, contatos com a família e retorno.`})}${cartaoLink({ir: '#/olimpiadas', titulo: 'Olimpíadas', txt: `${plural(coOlimps().filter(o => o.data >= HOJE).length, 'olimpíada marcada', 'olimpíadas marcadas')}. Inscrições e autorizações.`})}${cartaoLink({ir: '#/familias', titulo: 'Contato com as famílias', txt: 'Reuniões, recados e telefones dos responsáveis.'})}${cartaoLink({ir: '#/substituicoes', titulo: 'Substituições', txt: `${plural((S.substituicoes || []).filter(x => x.status === 'aberta' && ts.includes(x.trilha)).length, 'pedido aberto', 'pedidos abertos')}.`})}${cartaoLink({ir: '#/relatorios', titulo: 'Relatórios', txt: 'Frequência, alunos em risco, notas e olimpíadas, prontos para imprimir.'})}${cartaoLink({ir: '#/certificados', titulo: 'Certificados', txt: 'Quem terminou uma trilha com frequência suficiente.'})}</div>`)}</div>`;
+  ${secao('Atalhos', `<div class="grade-3">${cartaoLink({ir: '#/acompanhamento', titulo: 'Acompanhamento', txt: `${plural(abertos, 'caso aberto', 'casos abertos')}. Plano, contatos com a família e retorno.`})}${cartaoLink({ir: '#/familias', titulo: 'Contato com as famílias', txt: 'Reuniões, recados e telefones dos responsáveis.'})}${cartaoLink({ir: '#/substituicoes', titulo: 'Substituições', txt: `${plural((S.substituicoes || []).filter(x => x.status === 'aberta' && ts.includes(x.trilha)).length, 'pedido aberto', 'pedidos abertos')}.`})}${cartaoLink({ir: '#/relatorios', titulo: 'Relatórios', txt: 'Frequência, alunos em risco, notas e olimpíadas, prontos para imprimir.'})}${cartaoLink({ir: '#/certificados', titulo: 'Certificados', txt: 'Quem terminou uma trilha com frequência suficiente.'})}</div>`)}</div>`;
 });
 
 /* ---------- Alunos ---------- */
@@ -111,8 +108,8 @@ const CO_SECOES = {
   cuidados: ['Cuidados e autorizações', [['saude', 'Saúde (alergias, remédios, cuidados)', 'area'], ['sabatista', 'Guarda o sábado (sabatista)', 'check'], ['especial', 'Condição especial e adaptação combinada', 'area'], ['imagem', 'O responsável autoriza o uso de imagem', 'check'], ['termo', 'Termo de participação assinado pelo responsável', 'check'], ['ingresso', 'Data de ingresso', 'date'], ['observacoes', 'Observações', 'area']]],
   equipe: ['Dados', [['nome', 'Nome completo'], ['nasc', 'Data de nascimento', 'date'], ['cpf', 'CPF'], ['tel', 'Telefone', 'tel'], ['email', 'E-mail', 'email'], ['formacao', 'Formação'], ['rua', 'Rua e número'], ['bairro', 'Bairro'], ['cidade', 'Cidade']]],
 };
-const CO_SEC_DO_CAMPO = {cpf: 'pessoais', escola: 'escola', respTel: 'responsavel', termo: 'cuidados'};
-const coFaltaKeys = p => ['cpf', 'escola', 'respTel', 'termo'].filter(c => !p[c]);
+const CO_SEC_DO_CAMPO = {cpf: 'pessoais', escola: 'escola', respTel: 'responsavel'};
+const coFaltaKeys = p => ['cpf', 'escola', 'respTel'].filter(c => !p[c]);
 const coControle = (p, [k, r, t]) => Array.isArray(t) ? campo(r, escolha(k, t.map(x => [x, x]), p[k])) : t === 'area' ? campo(r, area(k, p[k] || '', 3)) : t === 'check' ? marcar(k, r, !!p[k]) : campo(r, entrada(k, p[k] || '', t || 'text'));
 const coEditar = (id, sec) => btn('Editar', {ac: 'co-editar-ficha', dados: {id, sec}, peq: true, icone: 'caneta', titulo: `Editar ${CO_SECOES[sec][0].toLowerCase()}`});
 const coCartaoDados = (id, sec, pares) => `<section class="cartao pilha"><div class="linha-entre"><h2 class="titulo-3">${CO_SECOES[sec][0]}</h2>${coEditar(id, sec)}</div>${definicoes(pares)}</section>`;
@@ -131,7 +128,7 @@ function coFichaAluno(p, aba) {
       ${numeros([{valor: `${freqGeral(id)}%`, rotulo: 'Frequência geral', href: `#/pessoa/${id}/notas`}, {valor: nota10(coMedia(id)), rotulo: 'Média geral', href: `#/pessoa/${id}/notas`}, {valor: faltas.length, rotulo: 'Faltas no ano', href: `#/pessoa/${id}/notas`}, {valor: casos.filter(c => c.status !== 'encerrado').length, rotulo: 'Casos abertos', href: `#/pessoa/${id}/acompanhamento`}])}
       ${secao('Disciplinas', tabela(['Disciplina', 'Professor', 'Frequência', ['Média']], fr.map(({o, f, m}) => ({ir: `#/disciplina/${o.id}`, c: [esc(o.nome), pessoa(o.prof), barraFreq(f.pct, {rotulo: `Frequência em ${o.nome}`}), coNota(m)]}))))}
       ${p.saude || p.sabatista || p.especial ? secao('Cuidados', `<div class="pilha">${p.saude ? aviso('atencao', `<strong>Saúde:</strong> ${esc(p.saude)}`) : ''}${p.sabatista ? aviso('', '<strong>Sabatista:</strong> guarda o sábado. Prova de sexta à noite ou de sábado só depois do pôr do sol, com prazo especial.') : ''}${p.especial ? aviso('', `<strong>Condição especial:</strong> ${esc(p.especial)}`) : ''}</div>`) : ''}
-      ${secao('Olimpíadas', listaItens((S.olimpiadas || []).filter(o => o.inscritos?.[id]).map(o => ({titulo: esc(o.nome), txt: `${dma(o.data)} · ${o.resultado?.[id] ? esc(o.resultado[id]) : o.autorizacao && !o.inscritos[id].autorizado ? 'falta a autorização do responsável' : 'inscrito'}`, ir: `#/olimpiada/${o.id}`, lado: o.resultado?.[id] ? selo(esc(o.resultado[id]), 'ok') : o.autorizacao && !o.inscritos[id].autorizado ? selo('Sem autorização', 'atencao') : ''})), {vazioTxt: 'Não está inscrito em nenhuma olimpíada.'}))}
+      ${teMedalhas(p, true)}
     </div><aside class="cartao pilha"><h2 class="titulo-3">Contato rápido</h2>${definicoes([['Aluno', coCopiar(p.tel, 'o telefone do aluno')], [`${esc(p.respPar || 'Responsável')}`, `${esc(p.respNome)}<br>${coCopiar(p.respTel, 'o telefone do responsável')}`], ['Emergência', `${esc(p.emergNome)}<br>${coCopiar(p.emergTel, 'o telefone de emergência')}`]])}<p class="menor">${link('Ver todos os dados', `#/pessoa/${id}/dados`)}</p></aside></div>`,
     dados: () => `<div class="pilha">${aviso('', `<strong>Dados pessoais de ${p.nasc && idade(p.nasc) < 18 ? 'um menor de idade' : 'um aluno'}.</strong> Use só para cuidar do aluno e falar com a família. Cada consulta fica no Registro de ações (LGPD).`)}
       <div class="grade-2">
@@ -166,7 +163,6 @@ function coHistorico(p) {
     if (c.encaminhada) v.push({em: c.encaminhada.em, titulo: `Encaminhado: ${esc(c.encaminhada.para)}`, txt: 'Sigiloso', tom: 'atencao'});
     if (c.encerrado) v.push({em: c.encerrado.em, titulo: 'Acompanhamento encerrado', txt: esc(c.encerrado.txt), tom: 'ok'});
   }
-  for (const o of (S.olimpiadas || []).filter(o => o.inscritos?.[p.id])) v.push({em: o.inscritos[p.id].em, titulo: `Inscrição: ${esc(o.nome)}`, txt: o.resultado?.[p.id] ? `Resultado: ${esc(o.resultado[p.id])}` : ''});
   for (const c of (S.certificados || []).filter(c => c.aluno === p.id)) v.push({em: c.em, titulo: `Certificado: ${esc(trilhaNome(c.trilha))}`, txt: `${c.horas} horas · ${c.freq}% de frequência`, tom: 'ok'});
   return v.sort((a, b) => (b.em + (b.hora || '')).localeCompare(a.em + (a.hora || '')));
 }
@@ -182,6 +178,7 @@ function coFichaEquipe(p, aba) {
       ${numeros([{valor: dou.length, rotulo: 'Disciplinas', href: `#/pessoa/${id}/disciplinas`}, {valor: st, rotulo: 'Aulas sem tema (7 dias)', href: `#/pessoa/${id}/disciplinas`}, {valor: fila, rotulo: 'Para corrigir', href: `#/pessoa/${id}/disciplinas`}])}
       <div class="grade-2"><section class="cartao pilha"><h2 class="titulo-3">Contato</h2>${definicoes([['Telefone', coCopiar(p.tel, 'o telefone')], ['E-mail', esc(p.email)]])}</section>
       ${outraTrilha ? '' : `<section class="cartao pilha"><div class="linha-entre"><h2 class="titulo-3">Dados</h2>${coEditar(id, 'equipe')}</div>${definicoes([['Nascimento', p.nasc ? `${dma(p.nasc)} (${idade(p.nasc)} anos)` : ''], ['CPF', p.cpf ? `<span class="numero">${esc(p.cpf)}</span>` : ''], ['Formação', esc(p.formacao)], ['Endereço', `${esc(p.rua)}, ${esc(p.bairro)}, ${esc(p.cidade)}`], ['Perfis', esc(p.papeis.map(x => PAPEL_CURTO[x]).join(', '))]])}</section>`}</div>
+      ${teMedalhas(p, !outraTrilha)}
       ${coordena.length ? secao('Coordena', listaItens(coordena.map(t => ({titulo: esc(trilhaNome(t.id)), txt: plural(alunosDaTrilha(t.id).length, 'aluno', 'alunos')})))) : ''}</div>`,
     disciplinas: () => `<div class="pilha">${st || fila ? `<div class="linha-entre"><p class="texto">${[st && plural(st, 'aula sem tema', 'aulas sem tema'), fila && `${fila} para corrigir`].filter(Boolean).join(' e ')}.</p>${btn(`Lembrar ${esc(primeiroNome(id))}`, {ac: 'co-lembrar-equipe', dados: {id}, icone: 'sino'})}</div>` : aviso('ok', '<strong>Em dia.</strong> Nenhuma aula sem tema nos próximos 7 dias e nada atrasado na correção.')}
       ${tabela(['Disciplina', 'Trilha', 'Função', ['Alunos'], 'Próxima aula', 'Pendências'], dou.map(o => { const a = proximaAula(o.id), s = o.prof === id ? coSemTema(o).length : 0, c = soma(filaCorrecao([o.id]), f => f.faltam.length); return {ir: podeVerOferta(o.id) ? `#/disciplina/${o.id}` : '', c: [esc(o.nome), esc(coTNome(o.trilha)), o.prof === id ? 'Professor' : 'Monitor', alunosDa(o.id).length, a ? `${quando(a.data, a.ini)}${a.tema ? '' : ' ' + selo('sem tema', 'atencao')}` : '—', [s && selo(plural(s, 'aula sem tema', 'aulas sem tema'), 'atencao'), c && selo(`${c} para corrigir`, 'atencao')].filter(Boolean).join(' ') || selo('Em dia', 'ok')]}; }), {vazioTxt: 'Nenhuma disciplina neste momento.'})}</div>`,
@@ -383,57 +380,6 @@ tela(GESTAO, 'notas', 'Notas', () => {
 });
 ACOES['co-exportar'] = d => { registrar('Notas', `Exportou as notas de ${trilhaNome(d.t)}`); salvar(); avisar(`No site, a planilha notas-${semAcento(coTNome(d.t)).replace(/\s+/g, '-')}.csv seria baixada agora. Aqui é só uma simulação.`, {tempo: 7000}); };
 
-/* ---------- Olimpíadas ---------- */
-tela(GESTAO, 'olimpiadas', 'Olimpíadas', () => {
-  const v = coOlimps(), prox = v.filter(o => o.data >= HOJE), pass = v.filter(o => o.data < HOJE).reverse();
-  const linhas = l => l.map(o => { const [t, tom] = coSitOlimp(o), f = coSemAutorizacao(o).length; return {ir: `#/olimpiada/${o.id}`, c: [esc(o.nome), `${dma(o.data)} · ${hr(o.hora)}`, o.inscricaoAte >= HOJE ? `${dm(o.inscricaoAte)} · ${faltaTxt(o.inscricaoAte + 'T23:59')}` : dm(o.inscricaoAte), coInscritos(o).length, o.autorizacao ? (f ? selo(`${f} faltam`, 'atencao') : selo('Todas', 'ok')) : 'Não pede', selo(t, tom)]}; });
-  const cols = ['Olimpíada', 'Data', 'Inscrição até', ['Inscritos'], 'Autorizações', 'Situação'];
-  return `<div class="pilha-g">${coCab('Olimpíadas', {sub: 'Inscrição dos alunos, autorização do responsável (aluno menor de idade), lista de presença e resultado.', acoes: btn('Nova olimpíada', {ac: 'co-nova-olimp', tipo: 'principal', icone: 'mais'})})}
-  ${secao('Próximas', tabela(cols, linhas(prox), {vazioTxt: 'Nenhuma olimpíada marcada. Use "Nova olimpíada".'}))}${secao('Já realizadas', tabela(cols, linhas(pass), {vazioTxt: 'Nenhuma ainda.'}))}</div>`;
-});
-ACOES['co-nova-olimp'] = async () => {
-  const ts = minhasTrilhas();
-  const r = await janela({titulo: 'Nova olimpíada', largo: true, ok: 'Criar', corpo: `<div class="pilha">${campo('Nome', entrada('nome', '', 'text', 'placeholder="Ex.: OBM 2027 · 1ª fase"'))}<div class="grade-3">${campo('Data da prova', entrada('data', '', 'date'))}${campo('Horário', entrada('hora', '08:00', 'time'))}${campo('Inscrição até', entrada('inscricaoAte', '', 'date'))}</div>${campo('Local', entrada('local', 'Escola de cada aluno'))}
-    <fieldset class="pilha" style="border:0;padding:0;margin:0"><legend class="rotulo">Para quais trilhas</legend>${ts.map(t => `<label class="opcao-linha"><input type="checkbox" name="trilhas" value="${t}" checked> <span>${esc(coTNome(t))}</span></label>`).join('')}</fieldset>
-    ${marcar('autorizacao', 'Pede autorização do responsável', true)}${campo('O que o aluno precisa saber', area('desc', '', 3))}</div>`,
-    valida: x => !String(x.nome || '').trim() ? 'Escreva o nome.' : !x.data || !x.inscricaoAte ? 'Escolha a data da prova e o fim da inscrição.' : x.inscricaoAte > x.data ? 'A inscrição precisa fechar antes da prova.' : x.data < HOJE ? 'A prova precisa ser hoje ou depois.' : !x.trilhas ? 'Marque pelo menos uma trilha.' : ''});
-  if (!r) return; const id = novoId('ol');
-  S.olimpiadas.push({id, nome: r.nome.trim(), data: r.data, hora: r.hora, inscricaoAte: r.inscricaoAte, local: r.local.trim(), trilhas: [].concat(r.trilhas), autorizacao: 'autorizacao' in r, inscritos: {}, resultado: null, desc: String(r.desc || '').trim()});
-  for (const a of [].concat(r.trilhas).flatMap(alunosDaTrilha)) notificar(a.id, 'Olimpíada nova', `${r.nome.trim()}: inscrição até ${dm(r.inscricaoAte)}`, `#/olimpiada/${id}`, 'aluno');
-  registrar('Olimpíadas', `Criou a olimpíada ${r.nome.trim()}`); salvar(); ir(`#/olimpiada/${id}`); avisar('Olimpíada criada. Os alunos foram avisados.');
-};
-const CO_RESULTADOS = ['Medalha de ouro', 'Medalha de prata', 'Medalha de bronze', 'Menção honrosa', 'Participação', 'Faltou'];
-tela(GESTAO, 'olimpiada', 'Olimpíada', ([id, aba = '']) => {
-  const o = (S.olimpiadas || []).find(x => x.id === id);
-  if (!o || !coOlimps().includes(o)) return coNaoAchou('Olimpíada não encontrada', 'Ela pode ter sido apagada ou não ser das suas trilhas.', '#/olimpiadas', 'Voltar para Olimpíadas');
-  const ins = coInscritos(o), sem = coSemAutorizacao(o), [sit, tom] = coSitOlimp(o), aberta = o.inscricaoAte >= HOJE;
-  const elegiveis = o.trilhas.filter(t => papel() === 'admin' || minhasTrilhas().includes(t)).flatMap(alunosDaTrilha).sort(coPor);
-  const T = {
-    '': () => tabela(['Aluno', 'Trilha', 'Inscrição', ...(o.autorizacao ? ['Autorização'] : []), ''], elegiveis.map(p => { const i = o.inscritos[p.id]; return {busca: p.nome, ir: `#/pessoa/${p.id}`, c: [coNome(p.id), esc(coTNome(p.trilha)), i ? `Inscrito em ${dm(i.em)}` : '<span class="texto-suave">Não inscrito</span>', ...(o.autorizacao ? [!i ? '—' : i.autorizado ? selo('Recebida', 'ok') : selo('Falta', 'atencao')] : []), aberta ? btn(i ? 'Tirar' : 'Inscrever', {ac: i ? 'co-desinscrever' : 'co-inscrever', dados: {id, aluno: p.id}, peq: true}) : '']}; }), {vazioTxt: 'Nenhum aluno nas trilhas desta olimpíada.'}),
-    autorizacoes: () => !o.autorizacao ? vazio('Esta olimpíada não pede autorização') : `<div class="pilha">${sem.length ? `<div class="linha-entre"><p class="texto">${plural(sem.length, 'família ainda não mandou', 'famílias ainda não mandaram')} a autorização.</p>${btn('Cobrar todas', {ac: 'co-cobrar', dados: {id, aluno: ''}, icone: 'sino'})}</div>` : aviso('ok', '<strong>Todas as autorizações chegaram.</strong>')}
-      ${tabela(['Aluno', 'Responsável', 'Telefone', 'Situação', ''], ins.map(a => { const p = S.pessoas[a], i = o.inscritos[a]; return {ir: `#/pessoa/${a}`, c: [coNome(a), `${esc(p.respNome)} <span class="menor texto-suave">(${esc(p.respPar)})</span>`, coCopiar(p.respTel, 'o telefone do responsável'), i.autorizado ? selo('Recebida', 'ok') : i.cobrado ? selo(`Cobrada em ${dm(i.cobrado)}`, 'atencao') : selo('Falta', 'atencao'), i.autorizado ? '' : `<span class="linha-p">${btn('Cobrar', {ac: 'co-cobrar', dados: {id, aluno: a}, peq: true})}${btn('Marcar recebida', {ac: 'co-autorizar', dados: {id, aluno: a}, peq: true})}</span>`]}; }), {vazioTxt: 'Ninguém inscrito ainda.'})}</div>`,
-    presenca: () => `<div class="pilha"><div class="linha-entre nao-imprime"><p class="texto texto-suave">Imprima e leve no dia. Cada aluno assina ao chegar.</p>${btn('Imprimir', {ac: 'co-imprimir', icone: 'imprimir'})}</div>${coImprimeTopo(`Lista de presença · ${o.nome}`)}<div class="cartao pilha"><p class="titulo-3">${esc(o.nome)}</p><p class="menor">${dma(o.data)} · ${hr(o.hora)} · ${esc(o.local)}</p>${tabela(['Nº', 'Aluno', 'Trilha', 'Escola', 'Assinatura'], ins.map((a, i) => ({c: [i + 1, esc(nomeDe(a)), esc(coTNome(S.pessoas[a].trilha)), esc(S.pessoas[a].escola), '']})), {cartao: false, vazioTxt: 'Ninguém inscrito ainda.'})}</div></div>`,
-    resultado: () => !ins.length ? vazio('Ninguém inscrito') : o.data > HOJE ? `<div class="pilha">${aviso('', `A prova é em ${dma(o.data)}. O resultado se lança depois dela.`)}</div>` : `<form class="pilha" data-envia="co-resultado" data-id="${id}">${o.resultado ? aviso('ok', '<strong>Resultado lançado.</strong> Os alunos já veem. Dá para corrigir e salvar de novo.') : aviso('atencao', 'Lance o resultado de cada aluno. Eles recebem um aviso quando você salvar.')}${tabela(['Aluno', 'Trilha', 'Resultado'], ins.map(a => ({c: [pessoa(a), esc(coTNome(S.pessoas[a].trilha)), escolha(`r-${a}`, [['', 'Escolha'], ...CO_RESULTADOS.map(x => [x, x])], o.resultado?.[a] || '', `aria-label="Resultado de ${esc(nomeDe(a))}"`)]})))}<div class="acoes"><button class="btn">Salvar o resultado</button></div></form>`,
-  };
-  return `<div class="pilha">${coCab(esc(o.nome), {sub: `${dma(o.data)} às ${hr(o.hora)} · ${esc(o.local)} · inscrição até ${dm(o.inscricaoAte)}`, caminho: [['#/olimpiadas', 'Olimpíadas'], [null, o.nome]], acoes: selo(sit, tom)})}
-  ${o.desc ? `<p class="texto">${esc(o.desc)}</p>` : ''}
-  ${numeros([{valor: ins.length, rotulo: 'Inscritos', href: `#/olimpiada/${id}`}, {valor: o.autorizacao ? ins.length - sem.length : '—', rotulo: 'Autorizações recebidas', href: `#/olimpiada/${id}/autorizacoes`}, {valor: o.autorizacao ? sem.length : '—', rotulo: 'Autorizações faltando', href: `#/olimpiada/${id}/autorizacoes`}, {valor: o.resultado ? Object.values(o.resultado).filter(x => x.startsWith('Medalha')).length : '—', rotulo: 'Medalhas', href: `#/olimpiada/${id}/resultado`}])}
-  ${abas(`#/olimpiada/${id}`, [['', 'Inscritos', ins.length], ['autorizacoes', 'Autorizações', sem.length || ''], ['presenca', 'Lista de presença'], ['resultado', 'Resultado']], T[aba] ? aba : '')}
-  ${aba === '' || !T[aba] ? buscador('Buscar aluno') : ''}${(T[aba] || T[''])()}${aba === '' || !T[aba] ? semResultado() : ''}</div>`;
-});
-ACOES['co-inscrever'] = d => { const o = S.olimpiadas.find(x => x.id === d.id); o.inscritos[d.aluno] = {em: HOJE, ...(o.autorizacao ? {autorizado: false} : {})}; notificar(d.aluno, 'Você foi inscrito numa olimpíada', `${o.nome}${o.autorizacao ? ': falta a autorização do responsável' : ''}`, `#/olimpiada/${o.id}`, 'aluno'); registrar('Olimpíadas', `Inscreveu ${nomeDe(d.aluno)} na ${o.nome}`); refazer(); avisar(`${nomeDe(d.aluno)} inscrito.`, {desfazer: () => { delete o.inscritos[d.aluno]; refazer(); }}); };
-ACOES['co-desinscrever'] = async d => { const o = S.olimpiadas.find(x => x.id === d.id); if (!await confirmar(`Tirar ${esc(nomeDe(d.aluno))} da ${esc(o.nome)}?`, 'O aluno recebe um aviso. Dá para inscrever de novo enquanto a inscrição estiver aberta.', 'Tirar')) return; const antes = o.inscritos[d.aluno]; delete o.inscritos[d.aluno]; notificar(d.aluno, 'Sua inscrição foi retirada', o.nome, `#/olimpiada/${o.id}`, 'aluno'); registrar('Olimpíadas', `Tirou ${nomeDe(d.aluno)} da ${o.nome}`); refazer(); avisar('Inscrição retirada.', {desfazer: () => { o.inscritos[d.aluno] = antes; refazer(); }}); };
-ACOES['co-cobrar'] = d => { const o = S.olimpiadas.find(x => x.id === d.id), v = d.aluno ? [d.aluno] : coSemAutorizacao(o); for (const a of v) { o.inscritos[a].cobrado = HOJE; notificar(a, 'Falta a autorização do responsável', `${o.nome}: peça para a sua família assinar até ${dm(o.inscricaoAte)}`, `#/olimpiada/${o.id}`, 'aluno'); } registrar('Olimpíadas', `Cobrou ${plural(v.length, 'autorização', 'autorizações')} da ${o.nome}`); refazer(); avisar(`${plural(v.length, 'família cobrada', 'famílias cobradas')}: aviso no site para o aluno e e-mail para o responsável.`); };
-ACOES['co-autorizar'] = d => { const o = S.olimpiadas.find(x => x.id === d.id); o.inscritos[d.aluno].autorizado = true; registrar('Olimpíadas', `Marcou a autorização de ${nomeDe(d.aluno)} para a ${o.nome}`); refazer(); avisar('Autorização marcada como recebida.', {desfazer: () => { o.inscritos[d.aluno].autorizado = false; refazer(); }}); };
-ACOES['co-imprimir'] = () => { try { window.print(); } catch (e) { console.error('O navegador não abriu a impressão.', e); avisar('Não deu para abrir a impressão. Use Ctrl + P.', {tom: 'erro'}); } };
-ENVIA['co-resultado'] = (d, f) => {
-  const o = S.olimpiadas.find(x => x.id === f.dataset.id), r = {...(o.resultado || {})};
-  for (const [k, v] of Object.entries(d)) if (k.startsWith('r-') && v) r[k.slice(2)] = v;
-  if (!Object.keys(r).length) return avisar('Escolha o resultado de pelo menos um aluno.', {tom: 'erro'});
-  o.resultado = r; for (const [a, v] of Object.entries(r)) notificar(a, 'Saiu o resultado da olimpíada', `${o.nome}: ${v}`, `#/olimpiada/${o.id}`, 'aluno');
-  registrar('Olimpíadas', `Lançou o resultado da ${o.nome}`); refazer(); avisar('Resultado salvo. Os alunos foram avisados.');
-};
-
 /* ---------- Certificados ---------- */
 const coTrilhasEnc = () => Object.values(S.trilhas).filter(t => !t.ativa && (papel() === 'admin' || t.coord === euId()));
 const coHorasDa = t => Math.round(soma(Object.values(S.aulas).filter(a => S.ofertas[a.of]?.trilha === t && !a.cancelada), a => (+a.fim.slice(0, 2) * 60 + +a.fim.slice(3) - +a.ini.slice(0, 2) * 60 - +a.ini.slice(3)) / 60));
@@ -538,7 +484,6 @@ const CO_RELATORIOS = {
   frequencia: ['Frequência por disciplina', 'Aulas dadas, frequência média e quantos estão abaixo do mínimo.'],
   risco: ['Alunos em risco', `Frequência abaixo do mínimo ou média baixa, com o acompanhamento de cada um.`],
   notas: ['Notas por prova', 'Cada prova e lista: entregas, situação e média da turma.'],
-  olimpiadas: ['Olimpíadas', 'Inscritos, autorizações e resultados.'],
 };
 PAI.relatorio = 'relatorios';
 tela(GESTAO, 'relatorios', 'Relatórios', () => `<div class="pilha">${coCab('Relatórios', {sub: `Prontos para imprimir ou levar à reunião. Cada um mostra ${papel() === 'admin' ? 'todas as trilhas, ou a que você escolher' : 'as suas trilhas'}.`})}<div class="grade-2">${Object.entries(CO_RELATORIOS).map(([k, [t, txt]]) => cartaoLink({ir: `#/relatorio/${k}`, titulo: t, txt})).join('')}</div></div>`);
@@ -549,7 +494,6 @@ tela(GESTAO, 'relatorio', 'Relatório', ([tipo]) => {
     frequencia: () => tabela(['Disciplina', 'Trilha', 'Professor', ['Aulas dadas'], 'Frequência média', [`Abaixo de ${FREQ_MIN()}%`]], os.map(o => ({ir: `#/disciplina/${o.id}`, c: [esc(o.nome), esc(coTNome(o.trilha)), esc(nomeDe(o.prof)), aulasDa(o.id).filter(a => !a.cancelada && aulaPassou(a)).length, barraFreq(freqOferta(o.id), {rotulo: `Frequência média em ${o.nome}`}), alunosDa(o.id).filter(a => emAlerta(a.id, o.id)).length]}))),
     risco: () => { const v = coAlunos(ts).filter(p => coEmRisco(p.id) || (coMedia(p.id) ?? 10) < coNotaMin()); return tabela(['Aluno', 'Trilha', 'Frequência baixa em', ['Média'], 'Acompanhamento'], v.map(p => { const c = coCasoAberto(p.id); return {ir: `#/pessoa/${p.id}`, c: [coNome(p.id), esc(coTNome(p.trilha)), coRiscoEm(p.id).map(o => `${esc(o.nome)} (${frequencia(p.id, o.id).pct}%)`).join(', ') || '—', coNota(coMedia(p.id)), c ? selo(`Desde ${dm(c.aberto)}`, 'destaque') : selo('Sem acompanhamento', 'erro')]}; }), {vazioTxt: 'Nenhum aluno em risco.'}); },
     notas: () => tabela(['Prova ou lista', 'Disciplina', 'Data', 'Situação', ['Entregas'], ['Média da turma']], S.avaliacoes.filter(a => ids.includes(a.of) && !a.rascunho).sort((a, b) => a.ini.localeCompare(b.ini)).map(a => ({ir: `#/estatisticas/${a.id}`, c: [esc(a.titulo), esc(of(a.of).nome), dm(a.ini), seloSit(a), `${Object.keys(S.respostas[a.id] || {}).length}/${alunosDa(a.of).length}`, nota10(mediaTurma(a))]})), {vazioTxt: 'Nenhuma prova ainda.'}),
-    olimpiadas: () => tabela(['Olimpíada', 'Data', ['Inscritos'], ['Autorizados'], 'Resultados'], coOlimps().map(o => { const ins = coInscritos(o); return {ir: `#/olimpiada/${o.id}`, c: [esc(o.nome), dma(o.data), ins.length, o.autorizacao ? ins.length - coSemAutorizacao(o).length : '—', o.resultado ? ins.filter(a => o.resultado[a]).map(a => `${esc(nomeDe(a))}: ${esc(o.resultado[a])}`).join('<br>') || '—' : '<span class="texto-suave">Ainda não</span>']}; })),
   }[tipo]();
   return `<div class="pilha">${coCab(r[0], {sub: `${esc(r[1])} ${esc(ts.map(coTNome).join(', '))} · ${dma(HOJE)}.`, caminho: [['#/relatorios', 'Relatórios'], [null, r[0]]], acoes: btn('Imprimir', {ac: 'co-imprimir', tipo: 'principal', icone: 'imprimir'})})}<div class="filtros-linha nao-imprime">${coSelTrilha()}</div>${coImprimeTopo(r[0])}${corpo}</div>`;
 });
@@ -557,7 +501,6 @@ tela(GESTAO, 'relatorio', 'Relatório', ([tipo]) => {
 /* ---------- Busca rápida: casos, olimpíadas, mensagens e relatórios ---------- */
 BUSCA_FONTES.push(() => !ehGestao() ? [] : [
   ...coCasos().map(c => ({t: `Acompanhamento de ${nomeDe(c.aluno)}`, sub: c.motivo, ir: `#/caso/${c.id}`, tipo: 'Caso'})),
-  ...coOlimps().map(o => ({t: o.nome, sub: dma(o.data), ir: `#/olimpiada/${o.id}`, tipo: 'Olimpíada'})),
   ...coMensagens().map(m => ({t: m.titulo, sub: `${coTNome(m.trilha)} · ${dm(m.data)}`, ir: `#/mensagem/${m.id}`, tipo: 'Mensagem'})),
   ...Object.entries(CO_RELATORIOS).map(([k, [t]]) => ({t, sub: 'Relatório', ir: `#/relatorio/${k}`, tipo: 'Relatório'})),
 ]);
@@ -570,11 +513,11 @@ MAPA.push({grupo: 'Coordenação: Paulo (PETI 3 Regular)', quem: ['paulo', 'coor
   ['pessoa/helena', 'Ficha da equipe: Helena'], ['pessoa/helena/disciplinas', 'Equipe: disciplinas e turmas'], ['pessoa/julia', 'Monitora que é aluna de outra trilha'],
   ['acompanhamento', 'Acompanhamento: abertos'], ['acompanhamento/encerrados', 'Acompanhamento: encerrados (vazio)'], ['caso/k1', 'Caso de Bruna (retorno hoje)'], ['novo-caso/diego', 'Novo caso'], ['caso/k2', 'Caso sigiloso de outra trilha (sem acesso)'],
   ['equipe', 'Professores e monitores'], ['substituicoes', 'Substituições abertas'], ['substituicoes/resolvidas', 'Substituições resolvidas'], ['notas', 'Notas da trilha'],
-  ['olimpiadas', 'Olimpíadas'], ['olimpiada/obmep', 'Olimpíada: inscritos'], ['olimpiada/obmep/autorizacoes', 'Olimpíada: autorizações'], ['olimpiada/obmep/presenca', 'Lista de presença'], ['olimpiada/canguru/resultado', 'Resultado lançado'], ['olimpiada/obmep/resultado', 'Resultado antes da prova'],
+  
   ['certificados', 'Certificados'], ['certificado/ct1', 'Certificado para imprimir'],
   ['mensagens', 'Mensagens aos alunos'], ['nova-mensagem', 'Escrever mensagem'], ['mensagem/m1', 'Quem leu e quem não leu'],
   ['familias', 'Contato com as famílias'], ['familias/responsaveis', 'Responsáveis'], ['familia/fm1', 'Reunião: confirmações'], ['familia/fm2', 'Recado às famílias'],
-  ['relatorios', 'Relatórios'], ['relatorio/frequencia', 'Relatório: frequência'], ['relatorio/risco', 'Relatório: alunos em risco'], ['relatorio/notas', 'Relatório: notas por prova'], ['relatorio/olimpiadas', 'Relatório: olimpíadas'],
+  ['relatorios', 'Relatórios'], ['relatorio/frequencia', 'Relatório: frequência'], ['relatorio/risco', 'Relatório: alunos em risco'], ['relatorio/notas', 'Relatório: notas por prova'],
 ]});
 MAPA.push({grupo: 'Coordenação: Marta (duas trilhas, caso sigiloso)', quem: ['marta', 'coord'], telas: [
   ['inicio', 'Início com duas trilhas'], ['alunos', 'Alunos de duas trilhas'], ['caso/k2', 'Caso sigiloso com encaminhamento'], ['caso/k3', 'Caso encerrado'], ['acompanhamento/encerrados', 'Casos encerrados'],
@@ -582,5 +525,6 @@ MAPA.push({grupo: 'Coordenação: Marta (duas trilhas, caso sigiloso)', quem: ['
 ]});
 MAPA.push({grupo: 'Coordenação vista pela administração (Sônia)', quem: ['sonia', 'admin'], telas: [
   ['pessoa/bruna', 'Admin vendo a ficha de Bruna'], ['pessoa/ravi', 'Ficha incompleta de Ravi'], ['pessoa/ravi/dados', 'Ravi: o que falta'], ['pessoa/renato', 'Ficha da equipe (admin)'], ['caso/k2', 'Caso sigiloso (admin vê)'],
-  ['notas', 'Notas (admin)'], ['olimpiadas', 'Olimpíadas de todas as trilhas'], ['certificados', 'Certificados de duas trilhas'], ['mensagens', 'Mensagens de todas as trilhas'], ['relatorio/risco', 'Alunos em risco (todas as trilhas)'],
+  ['notas', 'Notas (admin)'], ['certificados', 'Certificados de duas trilhas'], ['mensagens', 'Mensagens de todas as trilhas'], ['relatorio/risco', 'Alunos em risco (todas as trilhas)'],
 ]});
+ACOES['co-imprimir'] = () => print();

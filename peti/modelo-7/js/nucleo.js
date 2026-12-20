@@ -31,6 +31,12 @@ function carregar() {
   } catch (e) { console.warn('Não deu para ler a demonstração salva; começando do zero.', e); }
   S = estadoNovo();
 }
+/* Endereço de atalho para conferir telas: index.html?s=lucas.aluno&tema=escuro#/boletim */
+function atalhoDoEndereco() {
+  const q = new URLSearchParams(location.search), s = q.get('s'), t = q.get('tema');
+  if (t) { document.documentElement.dataset.tema = t; }
+  if (s && S) { const [p, pap] = s.split('.'); if (S.pessoas[p]) S.sessao = {pessoa: p, papel: pap || S.pessoas[p].papeis[0]}; }
+}
 function salvar() {
   try { localStorage.setItem(CHAVE, JSON.stringify(S)); }
   catch (e) { console.warn('Este navegador não deixou salvar a demonstração.', e); }
@@ -176,7 +182,7 @@ function faltaNaProva(av) {
   else if (pontosMax(av) !== 100) f.push(`As questões somam ${String(pontosMax(av)).replace('.', ',')} pontos, e não 100`);
   return f;
 }
-const camposFaltando = p => [['cpf', 'CPF'], ['escola', 'escola'], ['respTel', 'telefone do responsável'], ['termo', 'termo assinado']].filter(([c]) => !p[c]).map(([, n]) => n);
+const camposFaltando = p => [['cpf', 'CPF'], ['escola', 'escola'], ['respTel', 'telefone do responsável']].filter(([c]) => !p[c]).map(([, n]) => n);
 const fichasIncompletas = () => Object.values(S.pessoas).filter(p => p.trilha && p.ativo && camposFaltando(p).length);
 
 /* ---------- O que cada papel precisa resolver ----------
@@ -243,6 +249,7 @@ const ICO = {
   cima: '<path d="M12 19V5M6 11l6-6 6 6"/>', baixo: '<path d="M12 5v14M6 13l6 6 6-6"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
   ok: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', seta: '<path d="M9 6l6 6-6 6"/>', volta: '<path d="M15 6l-6 6 6 6"/>',
   lua: '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>', sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  arquivo: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/>',
   clipe: '<path d="M20 11l-8.5 8.5a5 5 0 0 1-7-7L13 4a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4L14.5 7"/>',
   atencao: '<path d="M12 8v5M12 16.5v.5M12 3l10 18H2z"/>',
   sair: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
@@ -266,7 +273,28 @@ const ico = (n, t = 20) => `<svg class="ic" width="${t}" height="${t}" viewBox="
 
 /* ---------- Peças de tela: geram o HTML com as classes do site (sistema.css e gestao.css) ---------- */
 /* Selo: o texto diz o estado; a cor só reforça. tom: '', 'ok', 'atencao', 'erro', 'destaque', 'aviso'. */
-const selo = (t, tom = '') => `<span class="selo${tom ? ' selo-' + tom : ''}">${t}</span>`;
+/* Selos (tags). Um só vocabulário: o MESMO texto tem SEMPRE o mesmo tom, em qualquer tela.
+   Tons: ok (feito, positivo; fica quieto: ponto verde e texto, sem fundo) · info (esperando alguém analisar) · atencao (pede uma ação ou prazo perto)
+         erro (atrasado, recusado, em risco) · novo (chegou agora) · aviso (importante da coordenação) · neutro (só classifica).
+   Selo é para SITUAÇÃO. Para contagem, use o texto da linha; para categoria, use neutro. */
+const SELO_FRASES = {
+  ok: ['Certa', 'Aceita', 'Aceito', 'Aprovado', 'Presente', 'Presença registrada', 'Entregue', 'Corrigida', 'Recebida', 'Pronto', 'Inscrito', 'Em dia', 'Completa', 'Falta abonada', 'Notas liberadas', 'Aberta', 'Atendido', 'Respondida', 'Resolvida', 'Encerrado', 'Você participou', 'Você leu', 'Já vi', 'Você já viu este material', 'Foi', 'Todas', 'Sempre', 'Ninguém abaixo do mínimo', 'Acertou ao refazer', 'Entra', 'ok'],
+  info: ['Em análise', 'Em correção', 'Agendada', 'Esperando', 'Esperando a coordenação', 'Aguardando resposta', 'Em acompanhamento', 'Autorização em conferência', 'Em parte'],
+  atencao: ['Sem tema', 'Sem monitor', 'Sem link do Meet', 'Incompleta', 'Ficha incompleta', 'Para corrigir', 'Ainda não entregou', 'Não informado', 'Vence hoje', 'Falta marcar', 'Ainda não', 'Falta a autorização', 'Não enviado'],
+  erro: ['Errada', 'Não entregou', 'Não entregue', 'Atrasada', 'Prazo vencido', 'Prazo encerrado', 'Você faltou', 'Anulada', 'Cancelada', 'Desativado', 'Em risco', 'Retorno vencido', 'Baixa', 'Com erro', 'Sem coordenação', 'Sem acompanhamento', 'Falta escolher', 'Recusada', 'Recusado', 'Termo recusado', 'Errada mais marcada', 'Remoção'],
+  novo: ['Nova', 'Novo', 'Resposta nova', 'Hoje', 'Agora', 'Esta semana', 'Fixado', 'Último usado', 'Pode receber'],
+  aviso: ['Importante', 'Importante: pede "Li e entendi"', 'Sigiloso', 'Prioridade'],
+  neutro: ['Condição especial', 'Sabatista', 'Objetiva', 'Dissertativa', 'PDF'],
+};
+const SELO_TOM = (() => { const m = {}; for (const [tom, v] of Object.entries(SELO_FRASES)) for (const f of v) m[semAcento(f)] = tom; return m; })();
+const SELO_PADRAO = [[/^(sem|falta(r)?) /, 'atencao'], [/^abaixo de /, 'atencao'], [/\b(sem tema|para corrigir|para fazer|a corrigir)$/, 'atencao'], [/^\d+ .*\b(prova|lista)s? aberta/, 'ok']];
+function seloTom(t, tom) {
+  const k = semAcento(String(t).replace(/<[^>]*>/g, '').trim());
+  if (SELO_TOM[k]) return SELO_TOM[k];
+  for (const [re, tt] of SELO_PADRAO) if (re.test(k)) return tt;
+  return tom === 'destaque' ? 'neutro' : tom || 'neutro';
+}
+const selo = (t, tom = '') => { const tt = seloTom(t, tom); return `<span class="selo selo-${tt}">${t}</span>`; };
 const seloSit = av => selo(...SIT[situacao(av)]);
 /* Cabeçalho da tela: caminho (migalhas), título, texto de apoio e ações (no máximo um botão cheio). */
 function cab(titulo, {sub = '', acoes = '', caminho = null, rotulo = ''} = {}) {
@@ -355,6 +383,34 @@ const entrada = (nome, valor = '', tipo = 'text', extra = '') => `<input type="$
 const area = (nome, valor = '', linhas = 4, extra = '') => `<textarea name="${nome}" rows="${linhas}" ${extra}>${esc(valor)}</textarea>`;
 const escolha = (nome, lista, atual, extra = '') => `<select name="${nome}" ${extra}>${opcoes(lista, atual)}</select>`;
 const marcar = (nome, txt, ligado = false, extra = '') => `<label class="opcao-linha"><input type="checkbox" name="${nome}" ${ligado ? 'checked' : ''} ${extra}> <span>${txt}</span></label>`;
+
+
+/* ---------- Calendário (o mesmo do site: dia, semana, mês e ano) ----------
+   Recebe eventos no formato do site: {id, data, inicio, fim, disciplina, rotulo, cancelada, tema, cor, url}.
+   O clique numa aula abre o endereço `url` (ver o ouvinte "aula-clicada" no fim do núcleo). */
+const corVar = ofId => { const n = {alg: 1, geo: 2, com: 3, tn: 4, ger: 5, ari: 6}[of(ofId)?.cor] || 5; return `var(--disciplina-${n})`; };
+const SEMANAS_CURSO = () => { const v = []; for (let d = INICIO_ANO; d <= (S.config?.anoFim || '2027-10-22'); d = somaDias(d, 7)) { const n = semanaDe(d); if (n >= 1 && n <= 36 && !(S.config?.recesso && d >= S.config.recesso[0] && d <= S.config.recesso[1])) v.push({numero: n, inicio: d, fim: somaDias(d, 6)}); } return v; };
+const calendarioHTML = (eventos, {modo = 'semana', data = HOJE} = {}) => `<div class="calendario" id="calendario" data-data-inicial="${data}" data-hoje="${HOJE}" data-modo="${modo}">
+  <div class="calendario-barra"><div class="calendario-navegacao"><button type="button" class="btn btn-secundario" id="cal-hoje">Hoje</button><button type="button" class="botao-icone" id="cal-anterior" aria-label="Período anterior">‹</button><button type="button" class="botao-icone" id="cal-proximo" aria-label="Próximo período">›</button><span class="calendario-titulo" id="cal-titulo"></span><span class="calendario-semana-atual" id="cal-semana-atual" hidden></span></div>
+  <div class="calendario-modos" role="group" aria-label="Modo de visualização do calendário"><button type="button" class="cal-modo" data-modo="dia">Dia</button><button type="button" class="cal-modo" data-modo="semana">Semana</button><button type="button" class="cal-modo" data-modo="mes">Mês</button><button type="button" class="cal-modo" data-modo="ano">Ano</button></div></div>
+  <div id="cal-corpo"></div></div>
+<script type="application/json" id="dados-calendario">${JSON.stringify(eventos).replace(/</g, '\\u003c')}</script><script type="application/json" id="dados-semanas-trilha">${JSON.stringify(SEMANAS_CURSO())}</script>`;
+document.addEventListener('aula-clicada', e => { if (e.detail?.url) ir(e.detail.url); });
+
+/* ---------- Visor de PDF (peça nova) ----------
+   Mostra um documento em folhas, como o visualizador de PDF do site. No protótipo as folhas são desenhadas:
+   título, algumas linhas de texto e, se quiser, a assinatura. altura = altura da área de rolagem. */
+const visorPdf = ({nome, titulo, paginas = 2, linhas = [], assinatura = '', altura = 360, marcas = []} = {}) => {
+  const folha = i => `<div class="folha" role="img" aria-label="Página ${i + 1} de ${paginas} de ${esc(nome)}">
+    <p class="folha-titulo">${esc(titulo || nome)}</p>
+    ${(i === 0 ? linhas : []).map(l => `<p class="folha-texto">${esc(l)}</p>`).join('')}
+    ${[...Array(i === 0 ? 5 : 9)].map((_, k) => `<span class="folha-linha" style="width:${96 - ((k * 17 + i * 11) % 38)}%"></span>`).join('')}
+    ${i === paginas - 1 && assinatura ? `<p class="folha-assinatura">${esc(assinatura)}</p><p class="folha-legenda">Assinatura</p>` : ''}
+    ${i === 0 ? marcas.map(m => `<span class="folha-marca folha-marca-${m.tom || 'ok'}" style="top:${m.y}%;left:${m.x}%">${esc(m.t)}</span>`).join('') : ''}
+    <span class="folha-numero">${i + 1} / ${paginas}</span></div>`;
+  return `<figure class="visor"><figcaption class="visor-barra"><span class="visor-nome">${ico('arquivo', 18)}<strong>${esc(nome)}</strong></span><span class="menor texto-suave">${paginas} ${paginas === 1 ? 'página' : 'páginas'}</span></figcaption><div class="visor-folhas" style="max-height:${altura}px" tabindex="0">${[...Array(paginas)].map((_, i) => folha(i)).join('')}</div></figure>`;
+};
+
 const arquivo = (nome, txt = 'Escolher arquivo', aceita = '.pdf,.jpg,.jpeg,.png') => `<span class="arquivo-campo"><input type="file" name="${nome}" accept="${aceita}" aria-label="${esc(txt)}"><span class="btn btn-secundario btn-pequeno">${ico('clipe', 16)}${txt}</span><span class="nome-arquivo">Nenhum arquivo escolhido</span></span>`;
 const secao = (titulo, corpo, {acao = '', id = ''} = {}) => `<section class="secao"${id ? ` id="${id}"` : ''}><div class="secao-cabeca"><h2 class="subtitulo">${titulo}</h2>${acao}</div>${corpo}</section>`;
 
@@ -447,9 +503,8 @@ const MENU = {
     ['=', 'Estudos'], ['disciplinas', 'Disciplinas', 'livro'], ['agenda', 'Agenda', 'agenda'],
     ['avaliacoes', 'Provas e listas', 'prova', S.avaliacoes.filter(a => minhasOfertasIds().includes(a.of) && situacao(a) === 'aberta' && !resp(a, euId())).length],
     ['revisar', 'Revisar meus erros', 'revisar'], ['duvidas', 'Minhas dúvidas', 'duvida', (S.duvidas || []).filter(d => d.aluno === euId() && d.status === 'respondida' && !d.lidaAluno).length],
-    ['=', 'Vida escolar'], ['boletim', 'Boletim', 'boletim'],
+    ['=', 'Vida escolar'], ['boletim', 'Boletim', 'boletim'], ['termos', 'Termos', 'arquivo', (typeof tePend === 'function' ? tePend(eu()) : 0)],
     ['faltas', 'Faltas', 'falta', S.faltas.filter(f => f.aluno === euId() && !f.just && !f.dispensa && S.aulas[f.aula] && !S.ofertas[S.aulas[f.aula].of]?.encerrada).length],
-    ['olimpiadas', 'Olimpíadas', 'medalha', (S.olimpiadas || []).filter(o => o.trilhas?.includes(eu().trilha) && !o.inscritos?.[euId()]).length],
     ['mensagens', 'Mensagens', 'recado', mensagensDoAluno().filter(m => !m.lidos.includes(euId())).length],
     ['contato', 'Falar com a equipe', 'email'],
   ],
@@ -457,7 +512,7 @@ const MENU = {
     ['inicio', 'Início', 'inicio'], ...menuOfertas(),
     ['=', 'Trabalho'], ['agenda', 'Agenda de aulas', 'agenda'], ['avaliacoes', 'Provas e listas', 'prova'], ['correcao', 'Correção', 'caneta', contaFila()],
     ['banco', 'Banco de questões', 'banco'], ['duvidas', 'Dúvidas dos alunos', 'duvida', duvidasAbertas().length],
-    ['=', 'Turma'], ['frequencia', 'Frequência', 'presenca'], ['justificativas', 'Justificativas', 'justificativa', justsPendentes(minhasOfertas()).length],
+    ['=', 'Turma'], ['frequencia', 'Frequência', 'presenca', justsPendentes(minhasOfertas()).length],
     ['contato', 'Solicitações dos alunos', 'email'],
   ],
   monitor: () => [
@@ -471,18 +526,18 @@ const MENU = {
     ['inicio', 'Início', 'inicio'],
     ['=', 'Pessoas'], ['alunos', 'Alunos', 'pessoas'], ['acompanhamento', 'Acompanhamento', 'coracao', (S.casos || []).filter(c => c.status !== 'encerrado' && minhasTrilhas().includes(S.pessoas[c.aluno]?.trilha) && c.retorno <= HOJE).length],
     ['equipe', 'Professores e monitores', 'equipe'], ['substituicoes', 'Substituições', 'troca', (S.substituicoes || []).filter(x => x.status === 'aberta' && minhasTrilhas().includes(x.trilha)).length],
-    ['=', 'Turma'], ['frequencia', 'Frequência', 'presenca'], ['justificativas', 'Justificativas', 'justificativa', justsPendentes(minhasOfertas()).length],
+    ['=', 'Turma'], ['frequencia', 'Frequência', 'presenca', justsPendentes(minhasOfertas()).length],
     ['=', 'Curso'], ['agenda', 'Agenda da trilha', 'agenda'], ['avaliacoes', 'Provas e listas', 'prova'], ['correcao', 'Correção', 'caneta'], ['notas', 'Notas', 'boletim'],
-    ['banco', 'Banco de questões', 'banco'], ['olimpiadas', 'Olimpíadas', 'medalha'], ['certificados', 'Certificados', 'certificado'],
-    ['=', 'Comunicação'], ['mensagens', 'Mensagens aos alunos', 'recado'], ['familias', 'Contato com as famílias', 'familia'], ['relatorios', 'Relatórios', 'relatorio'],
+    ['banco', 'Banco de questões', 'banco'], ['certificados', 'Certificados', 'certificado'],
+    ['=', 'Comunicação'], ['mensagens', 'Mensagens', 'recado'],
     ['contato', 'Solicitações dos alunos', 'email'],
   ],
   admin: () => [
     ['inicio', 'Início', 'inicio'], ['trilhas', 'Trilhas', 'trilha'], ['pessoas', 'Pessoas', 'pessoas'], ['catalogo', 'Catálogo de disciplinas', 'catalogo'],
     ['pedidos', 'Pedidos de questão', 'pedido', S.pedidos.filter(p => p.status === 'pendente').length],
-    ['=', 'Matrículas'], ['importar', 'Importar alunos', 'importar'], ['migrar', 'Mudar de trilha', 'mudar'], ['encerrar-ano', 'Encerrar o ano', 'fechar'],
-    ['=', 'Acompanhar'], ['avaliacoes', 'Provas e listas', 'prova'], ['notas', 'Notas', 'boletim'], ['frequencia', 'Frequência', 'presenca'], ['justificativas', 'Justificativas', 'justificativa'],
-    ['agenda', 'Agenda', 'agenda'], ['banco', 'Banco de questões', 'banco'], ['mensagens', 'Mensagens aos alunos', 'recado'], ['olimpiadas', 'Olimpíadas', 'medalha'], ['relatorios', 'Relatórios', 'relatorio'],
+    ['=', 'Matrículas'], ['termos', 'Termos dos alunos', 'arquivo', (typeof teContar === 'function' ? teContar('analise') : 0)], ['importar', 'Importar alunos', 'importar'], ['migrar', 'Mudar de trilha', 'mudar'], ['encerrar-ano', 'Encerrar o ano', 'fechar'],
+    ['=', 'Acompanhar'], ['avaliacoes', 'Provas e listas', 'prova'], ['notas', 'Notas', 'boletim'], ['frequencia', 'Frequência', 'presenca', justsPendentes(minhasOfertas()).length],
+    ['agenda', 'Agenda', 'agenda'], ['banco', 'Banco de questões', 'banco'], ['mensagens', 'Mensagens', 'recado'],
     ['=', 'Controle'], ['ano-letivo', 'Ano letivo', 'calendario'], ['papeis', 'Papéis e permissões', 'chave'], ['privacidade', 'Privacidade e dados', 'escudo'],
     ['configuracoes', 'Configurações', 'config'], ['ver-como', 'Visualizar como', 'olho'], ['log', 'Registro de ações', 'historico'],
     ['contato', 'Solicitações dos alunos', 'email'],
@@ -492,18 +547,18 @@ const duvidasAbertas = () => (S.duvidas || []).filter(d => d.status === 'aberta'
 /* Telas que não têm item próprio acendem o item "pai" no menu. As telas acrescentam aqui. */
 const PAI = {
   disciplina: 'disciplinas', aula: 'agenda', chamada: 'agenda', prova: 'avaliacoes', enviada: 'avaliacoes', resultado: 'boletim', justificar: 'faltas', mensagem: 'mensagens',
-  duvida: 'duvidas', olimpiada: 'olimpiadas', montar: 'avaliacoes', 'nova-prova': 'avaliacoes', previa: 'avaliacoes', respostas: 'avaliacoes', estatisticas: 'avaliacoes', corrigir: 'correcao',
+  duvida: 'duvidas', montar: 'avaliacoes', 'nova-prova': 'avaliacoes', previa: 'avaliacoes', respostas: 'avaliacoes', estatisticas: 'avaliacoes', corrigir: 'correcao',
   questao: 'banco', 'nova-questao': 'banco', trilha: 'trilhas', 'nova-trilha': 'trilhas', 'nova-pessoa': 'pessoas', caso: 'acompanhamento', 'nova-mensagem': 'mensagens', aluno: 'frequencia',
 };
 
 function menuHTML(rota) {
   const inteiro = [rota.nome, ...rota.params].join('/');
   const pai = rota.nome === 'pessoa' ? (papel() === 'admin' ? 'pessoas' : papel() === 'coord' ? (S.pessoas[rota.params[0]]?.trilha ? 'alunos' : 'equipe') : '') : PAI[rota.nome];
-  const ativo = id => id === inteiro || (id === rota.nome && !id.includes('/')) || inteiro.startsWith(id + '/') || (id === pai && !MENU[papel()]().some(([x]) => x === inteiro || inteiro.startsWith(x + '/') && x.includes('/')));
+  const ativo = id => false && id === inteiro || (id === rota.nome && !id.includes('/')) || inteiro.startsWith(id + '/') || (id === pai && !MENU[papel()]().some(([x]) => x === inteiro || inteiro.startsWith(x + '/') && x.includes('/')));
   const grupos = []; let g = {titulo: '', itens: []};
   for (const item of MENU[papel()]()) { if (item[0] === '=') { if (g.itens.length || g.titulo) grupos.push(g); g = {titulo: item[1], itens: []}; } else g.itens.push(item); }
   grupos.push(g);
-  return `<nav class="menu-lateral" aria-label="Menu">${grupos.map(gr => `<div class="menu-grupo">${gr.titulo ? `<p class="barra-rotulo menu-grupo-titulo">${gr.titulo}</p>` : ''}<ul class="menu-itens" role="list">${gr.itens.map(([id, rot, icone, n, cor]) => { const a = ativo(id); return `<li><a class="menu-link ${a ? 'nav-ativo' : 'nav-item'}" href="#/${id}" data-nome="${esc(rot)}"${a ? ' aria-current="page"' : ''}>${cor ? `<span class="menu-cor cor-${cor}" style="background:var(--cor)" aria-hidden="true"></span>` : ico(icone || 'seta', 18)}<span class="menu-texto" title="${esc(rot)}">${esc(rot)}</span>${n ? `<span class="menu-numero">${n}<span class="so-leitor"> pendentes</span></span>` : ''}</a></li>`; }).join('')}</ul></div>`).join('')}</nav>`;
+  return `<nav class="menu-lateral" aria-label="Menu">${grupos.map(gr => `<div class="menu-grupo">${gr.titulo ? `<p class="barra-rotulo menu-grupo-titulo">${gr.titulo}</p>` : ''}<ul class="menu-itens" role="list">${gr.itens.map(([id, rot, icone, n, cor]) => { return `<li><a class="menu-link nav-item" href="#/${id}" data-nome="${esc(rot)}">${cor ? `<span class="menu-cor cor-${cor}" style="background:var(--cor)" aria-hidden="true"></span>` : ico(icone || 'seta', 18)}<span class="menu-texto" title="${esc(rot)}">${esc(rot)}</span>${n ? `<span class="menu-numero">${n}<span class="so-leitor"> pendentes</span></span>` : ''}</a></li>`; }).join('')}</ul></div>`).join('')}</nav>`;
 }
 const PAPEL_CURTO = {aluno: 'Aluno', monitor: 'Monitor', prof: 'Professor', coord: 'Coordenação', admin: 'Administração'};
 const escopoTxt = (p, pap) => pap === 'aluno' ? trilhaNome(S.pessoas[p].trilha)
@@ -512,24 +567,17 @@ const escopoTxt = (p, pap) => pap === 'aluno' ? trilhaNome(S.pessoas[p].trilha)
 const temaAtual = () => document.documentElement.dataset.tema === 'escuro' ? 'escuro' : 'claro';
 
 function barraHTML(rota) {
-  const marca = `<a class="barra-marca" href="#/inicio"><img src="tema/logo-nes.svg" alt="" width="36" height="36"><span>NES${papel() === 'admin' ? ' Admin' : ''}<small>Olimpo · PETI 2027</small></span></a>`;
-  return `<aside id="sidebar">
-    <div><div class="barra-topo barra-fio">${marca}<button type="button" class="barra-botao" data-ac="recolher" aria-label="Recolher ou abrir o menu" title="Recolher o menu">${ico('recolher')}</button></div>${menuHTML(rota)}</div>
-    <div class="menu-pe barra-conta"><p class="menu-pe-nome">${esc(eu().nome)}</p>
-      <a class="menu-link" href="#/conta" data-nome="Minha conta">${ico('pessoa', 18)}<span class="menu-texto">Minha conta</span></a>
-      <a class="menu-link" href="#/ajuda" data-nome="Ajuda">${ico('ajuda', 18)}<span class="menu-texto">Ajuda</span></a>
-      <button type="button" class="menu-link" data-ac="tema" data-nome="Tema">${ico(temaAtual() === 'escuro' ? 'sol' : 'lua', 18)}<span class="menu-texto">${temaAtual() === 'escuro' ? 'Tema claro' : 'Tema escuro'}</span></button>
-      <button type="button" class="menu-link menu-sair" data-ac="sair" data-nome="Sair">${ico('sair', 18)}<span class="menu-texto">Sair</span></button>
-    </div></aside>`;
-}
-function topoHTML() {
   const n = naoLidas(), varios = eu().papeis.length > 1;
-  const ctx = papel() === 'admin' ? 'Administração · todas as trilhas' : papel() === 'coord' ? `Coordenação · ${escopoTxt(euId(), 'coord')}` : papel() === 'aluno' ? trilhaNome(eu().trilha) : `${PAPEL_CURTO[papel()]} · ${escopoTxt(euId(), papel())}`;
-  return `<header class="topo"><p class="topo-contexto"><strong>Semana ${SEMANA_ATUAL} de 36</strong> · ${esc(ctx)}</p>
-    <button type="button" class="topo-busca" data-ac="busca" aria-label="Buscar no site (Ctrl+K)">${ico('busca', 18)}<span>Buscar ${papel() === 'aluno' ? 'aula, prova ou disciplina' : 'aluno, prova, aula...'}</span><kbd>Ctrl K</kbd></button>
-    <div class="relativo"><button type="button" class="topo-botao" data-ac="sino" aria-expanded="false" aria-label="Notificações: ${plural(n, 'nova', 'novas')}" title="Notificações">${ico('sino', 22)}${n ? `<span class="menu-numero">${n}</span>` : ''}</button><div class="flutua" id="p-sino" hidden></div></div>
-    <div class="relativo"><button type="button" class="topo-botao topo-perfil" data-ac="perfil" aria-expanded="false" aria-label="${varios ? 'Trocar perfil. ' : ''}Agora: ${esc(eu().nome)}, ${PAPEL_CURTO[papel()]}" title="${varios ? 'Trocar perfil' : 'Minha conta'}">${retrato(euId())}<span class="txt">${esc(eu().nome.split(' ')[0])}<small>${PAPEL_CURTO[papel()]}</small></span>${varios ? ico('troca', 16) : ''}</button><div class="flutua" id="p-perfil" hidden></div></div>
-  </header>`;
+  const marca = `<a class="barra-marca" href="#/inicio"><img src="tema/logo-nes.svg" alt="" width="36" height="36"><span>NES${papel() === 'admin' ? ' Admin' : ''}<small>Olimpo · Semana ${SEMANA_ATUAL} de 36</small></span></a>`;
+  const ferr = `<ul class="menu-itens menu-ferramentas" role="list">
+      <li><button type="button" class="menu-link nav-item" data-ac="busca" data-nome="Buscar" aria-label="Buscar (Ctrl+K)">${ico('busca', 18)}<span class="menu-texto">Buscar</span><kbd class="menu-kbd">Ctrl K</kbd></button></li>
+      <li><a class="menu-link nav-item" href="#/notificacoes" data-nome="Notificações">${ico('sino', 18)}<span class="menu-texto">Notificações</span>${n ? `<span class="menu-numero">${n}<span class="so-leitor"> novas</span></span>` : ''}</a></li></ul>`;
+  return `<aside id="sidebar">
+    <div><div class="barra-topo barra-fio">${marca}<button type="button" class="barra-botao" data-ac="recolher" aria-label="Recolher ou abrir o menu" title="Recolher o menu">${ico('recolher')}</button></div>${ferr}${menuHTML(rota)}</div>
+    <div class="menu-pe barra-conta">
+      <div class="relativo menu-conta-caixa"><button type="button" class="menu-link menu-conta" data-ac="perfil" data-nome="${esc(eu().nome)}" aria-expanded="false" aria-label="${varios ? 'Conta e troca de perfil. ' : 'Minha conta. '}Agora: ${esc(eu().nome)}, ${PAPEL_CURTO[papel()]}">${retrato(euId())}<span class="menu-texto menu-conta-txt"><strong>${esc(eu().nome.split(' ')[0])}</strong><small>${PAPEL_CURTO[papel()]}</small></span>${varios ? ico('troca', 16) : ico('seta', 16)}</button><div class="flutua flutua-lateral" id="p-perfil" hidden></div></div>
+      <button type="button" class="menu-link nav-item menu-tema" data-ac="tema" data-nome="${temaAtual() === 'escuro' ? 'Tema claro' : 'Tema escuro'}" aria-label="${temaAtual() === 'escuro' ? 'Mudar para o tema claro' : 'Mudar para o tema escuro'}">${ico(temaAtual() === 'escuro' ? 'sol' : 'lua', 18)}</button>
+    </div></aside>`;
 }
 const BARRA_ALUNO = [['inicio', 'Início', 'inicio'], ['disciplinas', 'Disciplinas', 'livro'], ['avaliacoes', 'Provas', 'prova'], ['boletim', 'Boletim', 'boletim'], ['faltas', 'Faltas', 'falta']];
 function cascaHTML(rota, t) {
@@ -537,7 +585,7 @@ function cascaHTML(rota, t) {
   const menuAluno = papel() === 'aluno' ? MENU.aluno() : [];
   const baixo = papel() === 'aluno' ? `<nav class="barra-baixo" aria-label="Atalhos">${BARRA_ALUNO.map(([id, rot, ic]) => { const n = menuAluno.find(m => m[0] === id)?.[3]; return `<a href="#/${id}" ${id === rota.nome || PAI[rota.nome] === id ? 'aria-current="page"' : ''}>${ico(ic, 22)}${rot}${n ? `<span class="menu-numero">${n}</span>` : ''}</a>`; }).join('')}</nav>` : '';
   const celular = `<div class="cabecalho-celular"><a class="barra-marca" href="#/inicio"><img src="tema/logo-nes.svg" alt="" width="32" height="32"><span>NES</span></a><button type="button" class="barra-botao" data-ac="menu" aria-label="Abrir o menu" aria-expanded="false" aria-controls="sidebar">${ico('menu', 22)}</button></div>`;
-  return `${celular}<div class="moldura">${barraHTML(rota)}<div class="area">${vc}${topoHTML()}<main class="conteudo" id="conteudo">${t.html(rota.params)}</main></div></div>${baixo}`;
+  return `${celular}<div class="moldura">${barraHTML(rota)}<div class="area">${vc}<main class="conteudo" id="conteudo">${t.html(rota.params)}</main></div></div>${baixo}`;
 }
 const semAcesso = {titulo: 'Página indisponível', html: () => `<div class="estreita pilha-g">${cab('Esta página não faz parte deste perfil', {sub: 'Talvez ela exista em outro perfil seu. Use o botão do seu nome, no alto da tela, para trocar de perfil.'})}<div class="acoes">${btn('Ir para o início', {href: '#/inicio', tipo: 'principal'})}${btn('Ver todas as telas', {href: '#/mapa'})}</div></div>`};
 
@@ -569,6 +617,7 @@ function desenhar() {
   document.title = `${t.titulo} · Olimpo`;
   ultimaRota = chave;
   if (mudou) { fecharJanela?.(null); $('#conteudo')?.classList.add('entra'); scrollTo(0, 0); $('#app h1')?.focus({preventScroll: true}); } else scrollTo(0, y);
+  if ($('#calendario') && typeof iniciarCalendario === 'function') iniciarCalendario($('#app'));
   try { t.depois?.(rota.params); } catch (e) { console.error('Erro depois de desenhar', chave, e); }
   tique();
 }
@@ -620,7 +669,7 @@ ACOES['abrir-notif'] = d => { const n = S.notifs.find(x => x.id === d.id); if (n
 ACOES['ler-todas'] = () => { minhasNotifs().forEach(n => { n.lida = true; }); refazer(); avisar('Todas as notificações foram marcadas como lidas.'); };
 ACOES.perfil = () => {
   const p = eu(), outros = p.papeis.filter(x => x !== papel());
-  alternarFlutuante('#p-perfil', `<div class="flutua-titulo"><div class="linha">${retrato(euId())}<div><strong>${esc(p.nome)}</strong><p class="menor texto-suave">${PAPEL_CURTO[papel()]}</p></div></div></div>${outros.length ? `<p class="rotulo" style="padding:4px 8px">Trocar de perfil</p><ul class="lista-itens">${outros.map(x => `<li class="clicavel"><div><a class="clicavel-alvo link-discreto" href="#/inicio" data-ac="trocar-papel" data-papel="${x}"><strong>${PAPEL_CURTO[x]}</strong></a><p class="menor texto-suave">${esc(escopoTxt(euId(), x))}</p></div>${ico('seta', 16)}</li>`).join('')}</ul>` : ''}<ul class="lista-itens"><li class="clicavel"><div><a class="clicavel-alvo link-discreto" href="#/conta"><strong>Minha conta</strong></a><p class="menor texto-suave">Dados, senha e avisos</p></div></li></ul>`);
+  alternarFlutuante('#p-perfil', `<div class="flutua-titulo"><div class="linha">${retrato(euId())}<div><strong>${esc(p.nome)}</strong><p class="menor texto-suave">${PAPEL_CURTO[papel()]} · ${esc(escopoTxt(euId(), papel()))}</p></div></div></div>${outros.length ? `<p class="rotulo" style="padding:4px 8px">Trocar de perfil</p><ul class="lista-itens">${outros.map(x => `<li class="clicavel"><div><a class="clicavel-alvo link-discreto" href="#/inicio" data-ac="trocar-papel" data-papel="${x}"><strong>${PAPEL_CURTO[x]}</strong></a><p class="menor texto-suave">${esc(escopoTxt(euId(), x))}</p></div>${ico('seta', 16)}</li>`).join('')}</ul>` : ''}<ul class="lista-itens"><li class="clicavel"><div><a class="clicavel-alvo link-discreto" href="#/conta"><strong>Minha conta</strong></a><p class="menor texto-suave">Dados, senha e avisos</p></div></li><li class="clicavel"><div><a class="clicavel-alvo link-discreto" href="#/ajuda"><strong>Ajuda</strong></a></div></li><li class="clicavel"><div><button type="button" class="clicavel-alvo link-discreto botao-linha" data-ac="sair"><strong>Sair</strong></button></div></li></ul>`);
 };
 ACOES['trocar-papel'] = d => { S.sessao.papel = d.papel; S.ui = {trilha: ''}; salvar(); ultimaRota = ''; ir('#/inicio'); avisar(`Agora você está como ${PAPEL_CURTO[d.papel]}.`); };
 
@@ -631,9 +680,8 @@ function indiceBusca() {
   for (const [id, rot, , , ] of MENU[papel()]()) if (id !== '=') v.push({t: rot, sub: 'Página', ir: `#/${id}`, tipo: 'Página'});
   for (const o of minhasOfertas({todas: true})) v.push({t: o.nome, sub: S.trilhas[o.trilha].nome, ir: `#/disciplina/${o.id}`, tipo: 'Disciplina'});
   for (const a of S.avaliacoes.filter(a => minhasOfertasIds({todas: true}).includes(a.of) && !(papel() === 'aluno' && a.rascunho))) v.push({t: a.titulo, sub: `${TIPO[a.tipo]} · ${of(a.of).nome}`, ir: papel() === 'aluno' ? (a.gabarito ? `#/resultado/${a.id}` : `#/prova/${a.id}`) : ['rascunho', 'agendada'].includes(situacao(a)) ? `#/montar/${a.id}` : `#/respostas/${a.id}`, tipo: 'Prova'});
-  for (const o of minhasOfertas({todas: true})) for (const a of aulasDa(o.id).filter(a => a.tema && a.tema !== 'Feriado')) v.push({t: a.tema, sub: `${o.nome} · ${quando(a.data, a.ini)}`, ir: `#/aula/${a.id}`, tipo: 'Aula'});
+  /* Versão 1 da busca: páginas, disciplinas, avaliações e pessoas, sempre só o que o papel pode abrir. Aulas, dúvidas, casos e mensagens ficam para depois. */
   if (papel() !== 'aluno') for (const p of (ehGestao() ? Object.values(S.pessoas).filter(p => p.ativo && podeAbrirFicha(p)) : meusAlunos())) v.push({t: p.nome, sub: p.trilha ? trilhaNome(p.trilha) : p.papeis.map(x => PAPEL_CURTO[x]).join(', '), ir: ehGestao() ? `#/pessoa/${p.id}` : `#/aluno/${p.id}`, tipo: 'Pessoa'});
-  for (const f of BUSCA_FONTES) { try { v.push(...f()); } catch (e) { console.error('Fonte de busca com erro:', e); } }
   return v.filter(x => existeRota(x.ir));
 }
 function buscar(q, max = 30) {
@@ -644,7 +692,7 @@ function buscar(q, max = 30) {
 }
 const resultadoHTML = v => v.length ? `<ul class="busca-resultados">${v.map((x, i) => `<li><a href="${x.ir}" data-ac="ir-busca" data-ir="${x.ir}"${i === 0 ? ' class="marcado"' : ''}><span>${esc(x.t)}<span class="menor texto-suave"> · ${esc(x.sub)}</span></span><span class="menor texto-suave">${x.tipo}</span></a></li>`).join('')}</ul>` : '';
 ACOES.busca = async () => {
-  const r = await janela({titulo: 'Buscar', largo: true, ok: 'Ver todos os resultados', corpo: `<div class="campo"><label for="busca-rapida">O que você procura?</label><input id="busca-rapida" name="q" type="search" autocomplete="off" placeholder="${papel() === 'aluno' ? 'Ex.: Lista 3, função quadrática' : 'Ex.: Bruna, Lista 2, Geometria'}"></div><div id="busca-res"><p class="menor texto-suave">Digite pelo menos duas letras. Enter abre o primeiro resultado.</p></div>`,
+  const r = await janela({titulo: 'Buscar', largo: true, ok: 'Ver todos os resultados', corpo: `<div class="campo"><label for="busca-rapida">O que você procura?</label><input id="busca-rapida" name="q" type="search" autocomplete="off" placeholder="${papel() === 'aluno' ? 'Ex.: Lista 3, Geometria' : 'Ex.: Bruna, Lista 2, Geometria'}"></div><div id="busca-res"><p class="menor texto-suave">Digite pelo menos duas letras. Enter abre o primeiro resultado.</p></div>`,
     aoAbrir: f => {
       const i = $('#busca-rapida', f), res = $('#busca-res', f);
       i.addEventListener('input', () => { const v = buscar(i.value, 12); res.innerHTML = i.value.trim().length < 2 ? '<p class="menor texto-suave">Digite pelo menos duas letras.</p>' : v.length ? resultadoHTML(v) : '<p class="menor texto-suave">Nada encontrado. Tente outra palavra.</p>'; });

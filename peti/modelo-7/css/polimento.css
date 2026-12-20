@@ -1,0 +1,127 @@
+/* Olimpo · protótipo 7 · polimento (spec 149).
+   Fica por último na cascata. Reúne as regras do padrão visual que mudaram em relação ao site:
+   1. links sem sublinhado; 2. menu lateral fixo, sem item marcado; 3. selos; 4. espaços. */
+
+/* ---------- 1. Links: sem sublinhado. O destaque vem da cor e do peso; o hover muda a cor e o fundo. ---------- */
+.link, a.nome-pessoa, .link-discreto, .caminho a:hover, .faixa-demo a, .faixa-demo button, .torrada a, .torrada button { text-decoration: none; }
+.link:hover, a.nome-pessoa:hover { color: var(--acao-hover, var(--acao)); text-decoration: none; }
+.link-discreto:hover { color: var(--acao-como-texto); text-decoration: none; }
+.link-texto { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; } /* só para link solto no meio de frase, quando a cor não basta */
+.faixa-demo a:hover, .faixa-demo button:hover { opacity: .8; }
+
+/* ---------- 2. Moldura: faixa e menu lateral fixos ---------- */
+#demo { position: sticky; top: 0; z-index: 60; }
+@media (min-width: 1024px) {
+  #sidebar { position: sticky; top: var(--faixa-h, 0px); height: calc(100vh - var(--faixa-h, 0px)); overflow: hidden !important; align-self: flex-start; }
+  #sidebar > div:first-of-type { min-height: 0; overflow-y: auto; }
+
+  #sidebar > div:first-of-type > * + * { margin-top: var(--e-4); }
+  .menu-pe { margin-top: 0; flex: none; }
+}
+.menu-link { transition: background-color 150ms var(--suave), color 150ms var(--suave), transform 150ms var(--suave); }
+.menu-link.nav-item:hover { transform: translateX(2px); }
+.menu-ferramentas { padding-bottom: var(--e-4); border-bottom: 1px solid color-mix(in oklab, var(--marca-barra-texto) 18%, transparent); }
+.menu-kbd { margin-left: auto; padding: 1px 6px; border: 1px solid color-mix(in oklab, var(--marca-barra-texto) 35%, transparent); border-radius: 6px; font: inherit; font-size: 12px; opacity: .8; }
+.barra-marca small { display: block; font-size: 12px; font-weight: 400; opacity: .75; letter-spacing: 0; }
+.menu-conta .retrato { flex: none; }
+.menu-conta-txt { display: flex; flex-direction: column; line-height: 1.2; text-align: left; }
+.menu-conta-txt small { font-size: 12px; opacity: .75; }
+.menu-conta { padding: var(--e-2) var(--e-3); }
+.flutua-lateral { right: auto; left: 0; top: auto; bottom: calc(100% + 8px); width: min(92vw, 320px); color: var(--tinta); }
+.botao-linha { background: none; border: 0; padding: 0; font: inherit; text-align: left; cursor: pointer; width: 100%; }
+@media (min-width: 1024px) {
+  .menu-recolhido .menu-kbd, .menu-recolhido .menu-conta > .ic:last-child { display: none; }
+  .menu-recolhido .menu-conta { padding: 6px 0; }
+  .menu-recolhido .flutua-lateral { left: 56px; bottom: 0; }
+}
+@media (max-width: 1023px) {
+  #sidebar { overflow-y: auto; }
+  .conteudo { padding-top: var(--e-5); }
+}
+.conteudo { padding-top: var(--e-7, var(--e-6)); }
+
+/* Rodapé do menu: conta e tema na mesma linha; menu mais compacto para caber sem rolar. */
+.menu-pe { flex-direction: row; align-items: center; gap: var(--e-2); }
+.menu-conta-caixa { flex: 1; min-width: 0; }
+.menu-tema { width: 40px; height: 40px; padding: 0; justify-content: center; flex: none; }
+.menu-link { padding-block: 6px; }
+.menu-itens { gap: 0; }
+.menu-grupo + .menu-grupo { margin-top: var(--e-3); }
+.menu-grupo-titulo { margin-bottom: var(--e-1); }
+@media (min-width: 1024px) {
+  #sidebar > div:first-of-type { scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--marca-barra-texto) 30%, transparent) transparent; }
+  #sidebar > div:first-of-type::-webkit-scrollbar { display: block; width: 6px; }
+  #sidebar > div:first-of-type::-webkit-scrollbar-thumb { background: color-mix(in oklab, var(--marca-barra-texto) 30%, transparent); border-radius: 6px; }
+  .menu-recolhido .menu-pe { flex-direction: column; }
+  .menu-recolhido .menu-conta-caixa { width: 100%; flex: none; }
+}
+.bloco-destaque .link, .bloco-destaque .link:hover { color: inherit; }
+.bloco-destaque .link:hover { opacity: .85; }
+#sidebar > div:first-of-type { overflow-x: hidden; }
+.bloco-destaque .btn[disabled], .bloco-destaque .btn:disabled { color: inherit; border-color: currentColor; opacity: .65; }
+
+/* ---------- 3. Selos: fundo claro na cor do tom, texto escuro do mesmo tom, ponto só nos de situação ---------- */
+.selo { --tom: var(--tinta-suave); gap: 6px; padding: 3px 10px; border: 1px solid color-mix(in oklab, var(--tom) 32%, var(--superficie)); background: color-mix(in oklab, var(--tom) 11%, var(--superficie)); color: color-mix(in oklab, var(--tom) 62%, var(--tinta)); font-weight: 600; }
+.selo::before { width: 7px; height: 7px; background: var(--tom); }
+.selo-neutro::before, .selo-novo::before, .selo-aviso::before { display: none; }
+.selo-neutro { --tom: var(--tinta-suave); background: var(--superficie-2); }
+.selo-ok { --tom: var(--ok); } .selo-atencao { --tom: var(--atencao); } .selo-erro { --tom: var(--erro); }
+.selo-info { --tom: var(--acao-como-texto); }
+.selo-ok::before, .selo-atencao::before, .selo-erro::before, .selo-info::before { background: var(--tom); }
+.selo-novo, .selo-destaque { background: var(--destaque); border-color: transparent; color: var(--destaque-texto); }
+.selo-aviso { background: var(--aviso); border-color: transparent; color: var(--aviso-texto); }
+/* Regra de atenção: só o que pede o olhar ganha fundo (info, atenção, erro, novo, aviso).
+   O que está normal (ok) vira ponto verde e texto, sem fundo; categoria (neutro) é cinza discreto. */
+.selo-ok { background: transparent; border-color: transparent; padding-inline: 2px; color: var(--tinta); }
+.selo-neutro { border-color: transparent; font-weight: 500; color: var(--tinta-suave); }
+
+/* ---------- Visor de PDF (peça nova): folhas brancas numa área de rolagem ---------- */
+.visor { margin: 0; border: 1px solid var(--linha); border-radius: var(--r-m); overflow: hidden; background: var(--superficie-2); }
+.visor-barra { display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); padding: var(--e-2) var(--e-4); border-bottom: 1px solid var(--linha); background: var(--superficie); }
+.visor-nome { display: inline-flex; align-items: center; gap: var(--e-2); min-width: 0; font-size: var(--t-menor); }
+.visor-nome strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.visor-folhas { overflow-y: auto; padding: var(--e-4); display: flex; flex-direction: column; gap: var(--e-4); }
+.folha { position: relative; flex: none; width: min(100%, 520px); min-height: 360px; margin: 0 auto; padding: var(--e-6); background: #fff; color: #1a1a1f; border-radius: 4px; box-shadow: 0 1px 4px rgb(0 0 0 / .25); display: flex; flex-direction: column; gap: 10px; }
+.folha-titulo { margin: 0 0 var(--e-2); font-weight: 700; font-size: 15px; text-align: center; letter-spacing: .02em; text-transform: uppercase; }
+.folha-texto { margin: 0; font-size: 13px; line-height: 1.5; }
+.folha-linha { display: block; height: 7px; border-radius: 4px; background: #d9d9e0; }
+.folha-assinatura { margin: auto 0 0; padding-top: var(--e-5); font-family: "Brush Script MT", "Segoe Script", cursive; font-size: 26px; border-bottom: 1px solid #1a1a1f; width: 60%; }
+.folha-legenda { margin: 0; font-size: 13px; color: #55556a; }
+.folha-numero { position: absolute; right: var(--e-4); bottom: var(--e-2); font-size: 13px; color: #6b6b7b; }
+.folha-marca { position: absolute; padding: 1px 8px; border-radius: 999px; font-size: 13px; font-weight: 700; background: #1a7f4f; color: #fff; }
+.folha-marca-erro { background: #b3261e; } .folha-marca-atencao { background: #b45309; }
+
+/* ---------- Calendário (copiado do site) no visual do guia ---------- */
+.calendario { margin: 0; padding: var(--e-5); background: var(--superficie); border-color: var(--linha); border-radius: var(--r-m); }
+.calendario-titulo { text-transform: none; color: var(--tinta); }
+.calendario-titulo::first-letter { text-transform: uppercase; }
+.calendario .btn { min-height: 32px; padding: 0 var(--e-3); }
+.cal-evento, .cal-evento-bloco { color: var(--superficie); font-weight: 600; }
+.cal-mes-dia, .cal-dia-coluna, .cal-gutter-horas { border-color: var(--linha); }
+.cal-mes-grade { background: var(--linha); border-color: var(--linha); }
+.cal-linha-hora { border-color: var(--linha); }
+:root { --barra-largura: 17.5rem; }
+.menu-conta-txt small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.menu-conta-txt { min-width: 0; }
+.barra-botao { flex: none; }
+.barra-marca { min-width: 0; }
+
+/* ---------- Cartões clicáveis: fundo de cartão (superfície) também sem hover; o hover só realça ---------- */
+.cartao.clicavel { background: var(--superficie); }
+.cartao.clicavel:hover { background: var(--clicavel-hover); border-color: var(--linha-forte); }
+.cartao-cor { border-top-width: 4px; }
+
+/* Abas de um par de telas (ex.: Frequência | Justificativas): chips, para não se confundir com as abas de dentro da tela. */
+.abas-par { border-bottom: 0; gap: var(--e-2); overflow: visible; flex-wrap: wrap; }
+.abas-par a { min-height: 36px; padding: 0 var(--e-4); border: 1px solid var(--linha-forte); border-radius: 999px; background: var(--superficie); color: var(--tinta); }
+.abas-par a:hover { background: var(--acao-suave); color: var(--tinta); }
+.abas-par a[aria-current] { background: var(--acao); border-color: var(--acao); color: var(--acao-texto); }
+.abas-par a[aria-current] .contagem { background: color-mix(in oklab, var(--acao-texto) 22%, transparent); color: var(--acao-texto); }
+.numeros a, .clicavel-alvo, .secao-cabeca a, .cabeca a { text-decoration: none; }
+.numeros .clicavel:hover dt a { color: var(--acao-como-texto); }
+@media (max-width: 1023px) { #demo { position: static; } .faixa-demo { padding: 6px var(--e-4); gap: 4px var(--e-4); } }
+
+/* Abas: no computador quebram em linhas (sem barra de rolagem); no celular rolam para o lado, sem barra. */
+.abas { scrollbar-width: none; }
+.abas::-webkit-scrollbar { display: none; }
+@media (min-width: 700px) { .abas:not(.abas-par) { flex-wrap: wrap; overflow-x: visible; } }

@@ -1,0 +1,143 @@
+/* ═════ Motor do calendário (dia/semana/mês/ano) — CSS custom
+   proposital: posicionamento é calculado em JS (top/height em
+   pixel) a partir da faixa de horário das aulas, não dá pra
+   expressar em classes utilitárias estáticas do Tailwind. Não
+   mexer sem necessidade. Cópia do motor de grade_trilha.html para as grades
+   do professor e do aluno; a página do admin ainda usa o próprio. ═════ */
+.calendario { border: 1px solid var(--borda); border-radius: 10px; padding: 1rem; margin-bottom: 1.5rem; }
+.calendario-barra {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+.calendario-navegacao { display: flex; align-items: center; gap: 0.5rem; }
+.calendario-titulo { font-weight: 700; font-size: 1.05rem; color: var(--azul-escuro); margin-left: 0.4rem; text-transform: capitalize; }
+.calendario-semana-atual {
+    margin-left: 0.6rem;
+    background: #e8edfc;
+    color: var(--azul-escuro);
+    border-radius: 999px;
+    padding: 0.2rem 0.65rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.botao-icone {
+    background: #fff;
+    border: 1px solid var(--borda);
+    color: var(--texto);
+    border-radius: 6px;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: pointer;
+    margin: 0;
+}
+.botao-icone:hover { background: #eef2fd; border-color: var(--azul); }
+.calendario-modos { display: flex; gap: 0.3rem; background: #f2f4f8; border-radius: 8px; padding: 0.25rem; }
+.cal-modo {
+    background: none;
+    color: var(--texto-suave);
+    border: none;
+    border-radius: 6px;
+    padding: 0.4rem 0.85rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    margin: 0;
+}
+.cal-modo:hover { background: #e2e7f3; }
+.cal-modo.ativo { background: var(--azul); color: #fff; }
+
+.cal-evento, .cal-evento-bloco {
+    display: block;
+    border-radius: 5px;
+    font-size: 0.72rem;
+    line-height: 1.25;
+    padding: 0.1rem 0.4rem;
+    margin-bottom: 0.15rem;
+    color: #fff;
+    text-decoration: none;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+.cal-evento.cancelada, .cal-evento-bloco.cancelada { opacity: 0.55; text-decoration: line-through; }
+.cal-mais { display: block; font-size: 0.7rem; color: var(--texto-suave); cursor: default; }
+
+/* Mês */
+.cal-cabecalho-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; margin-bottom: 2px; }
+.cal-cabecalho-dias div { text-align: center; font-size: 0.75rem; font-weight: 700; color: var(--texto-suave); text-transform: uppercase; padding: 0.25rem 0; }
+.cal-mes-grade { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; background: var(--borda); border: 1px solid var(--borda); border-radius: 6px; overflow: hidden; }
+.cal-mes-dia { min-width: 0; background: #fff; min-height: 6.5rem; padding: 0.3rem; }
+.cal-mes-dia.fora-do-mes { background: #fafbfd; }
+.cal-mes-dia.fora-do-mes .cal-mes-dia-numero { color: var(--texto-suave); }
+.cal-mes-dia.hoje .cal-mes-dia-numero {
+    background: var(--azul);
+    color: #fff;
+    border-radius: 999px;
+}
+.cal-mes-dia-topo { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.25rem; }
+.cal-mes-dia-numero {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.4rem;
+    height: 1.4rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+.cal-mes-dia-semana { font-size: 0.62rem; color: var(--texto-suave); font-weight: 700; }
+
+/* Divisória de semana curricular: uma trilha que não começa numa
+   segunda-feira pode ter uma semana curricular espalhada por duas
+   semanas de calendário -- essa borda marca onde uma termina e a
+   próxima começa dentro do período exibido. */
+.cal-mes-dia.nova-semana-curricular,
+.cal-dia-cabecalho.nova-semana-curricular,
+.cal-dia-coluna.nova-semana-curricular {
+    border-left: 3px solid var(--azul);
+}
+.cal-dia-semana-curricular { display: block; font-size: 0.65rem; color: var(--texto-suave); font-weight: 600; margin-top: 0.1rem; }
+
+/* Semana / Dia (grade de horas) */
+.cal-semana-cabecalho { display: grid; gap: 1px; margin-bottom: 2px; }
+.cal-dia-cabecalho { text-align: center; padding: 0.35rem 0; border-radius: 6px; }
+.cal-dia-cabecalho .cal-dia-nome { font-size: 0.72rem; text-transform: uppercase; color: var(--texto-suave); font-weight: 700; display: block; }
+.cal-dia-cabecalho .cal-dia-numero { font-size: 1.05rem; font-weight: 700; }
+.cal-dia-cabecalho.hoje .cal-dia-numero { color: var(--azul); }
+.cal-grade-horas { display: grid; position: relative; }
+.cal-gutter-horas { position: relative; border-right: 1px solid var(--borda); }
+.cal-hora-rotulo { position: absolute; right: 0.4rem; transform: translateY(-50%); font-size: 0.72rem; color: var(--texto-suave); }
+.cal-dia-coluna { position: relative; border-right: 1px solid var(--borda); }
+.cal-linha-hora { position: absolute; left: 0; right: 0; border-top: 1px solid var(--borda); }
+.cal-evento-bloco { position: absolute; left: 2px; right: 2px; padding: 0.2rem 0.35rem; white-space: normal; }
+.cal-evento-bloco .cal-evento-hora { display: block; font-size: 0.68rem; opacity: 0.85; }
+
+/* Ano */
+.cal-ano-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1.25rem; }
+.cal-ano-mes h3 { font-size: 0.85rem; text-align: center; margin: 0 0 0.4rem; text-transform: capitalize; color: var(--azul-escuro); cursor: pointer; }
+.cal-ano-cabecalho-dias { display: grid; grid-template-columns: repeat(7, 1fr); }
+.cal-ano-cabecalho-dias div { text-align: center; font-size: 0.62rem; color: var(--texto-suave); }
+.cal-ano-grade-dias { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; }
+.cal-ano-dia {
+    text-align: center;
+    font-size: 0.68rem;
+    padding: 0.2rem 0;
+    border-radius: 4px;
+    cursor: pointer;
+    color: var(--texto);
+}
+.cal-ano-dia:hover { background: #eef2fd; }
+.cal-ano-dia.fora-do-mes { color: var(--texto-suave); opacity: 0.4; cursor: default; }
+.cal-ano-dia.fora-do-mes:hover { background: none; }
+.cal-ano-dia.hoje { background: var(--azul); color: #fff; font-weight: 700; }
+.cal-ano-dia .cal-ano-ponto { display: block; width: 4px; height: 4px; border-radius: 999px; background: var(--azul); margin: 1px auto 0; }
+.cal-ano-dia.hoje .cal-ano-ponto { background: #fff; }
+/* ═════ Fim do motor do calendário ═════ */

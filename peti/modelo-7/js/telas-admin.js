@@ -160,7 +160,6 @@ function adApagarTrilha(tid) {
   adApagarOfertas(adOfertas(tid).map(o => o.id));
   for (const k of ['certificados', 'familias', 'substituicoes']) S[k] = (S[k] || []).filter(x => x.trilha !== tid);
   S.avisos = S.avisos.filter(a => a.trilha !== tid);
-  (S.olimpiadas || []).forEach(o => { o.trilhas = (o.trilhas || []).filter(x => x !== tid); });
   delete S.trilhas[tid];
 }
 /* Baixar uma planilha (CSV com ponto e vírgula, que o Excel abre direto). */
@@ -193,7 +192,7 @@ PENDENCIAS.admin.push(() => {
   const semMon = ativas.filter(o => !adAtiva(o.monitor));
   if (semMon.length) v.push({nivel: 'atencao', titulo: plural(semMon.length, 'disciplina sem monitor', 'disciplinas sem monitor'), txt: 'Sem monitor, a correção fica toda com o professor.', nomes: semMon.map(o => [`${o.nome} (${S.trilhas[o.trilha].nome})`, `#/trilha/${o.trilha}/disciplinas`]), link: `#/trilha/${semMon[0].trilha}/disciplinas`, acao: 'Escolher monitor'});
   const inc = fichasIncompletas();
-  if (inc.length) v.push({nivel: 'atencao', titulo: plural(inc.length, 'ficha incompleta', 'fichas incompletas'), txt: 'Falta CPF, escola, telefone do responsável ou o termo assinado.', nomes: inc.map(p => [p.nome, `#/pessoa/${p.id}`]), link: '#/pessoas/incompletas', acao: 'Completar'});
+  if (inc.length) v.push({nivel: 'atencao', titulo: plural(inc.length, 'ficha incompleta', 'fichas incompletas'), txt: 'Falta CPF, escola ou telefone do responsável.', nomes: inc.map(p => [p.nome, `#/pessoa/${p.id}`]), link: '#/pessoas/incompletas', acao: 'Completar'});
   const lg = adPedidosAbertos();
   if (lg.length) { const pz = adPrazoLgpd(lg[0]); v.push({nivel: pz <= 3 ? 'erro' : 'atencao', titulo: plural(lg.length, 'pedido sobre dados pessoais', 'pedidos sobre dados pessoais'), txt: `A lei dá 15 dias para responder. O mais antigo ${pz < 0 ? 'já passou do prazo' : pz === 0 ? 'vence hoje' : `vence em ${plural(pz, 'dia', 'dias')}`}.`, link: '#/privacidade/pedidos', acao: 'Responder'}); }
   const sa = adSemAcesso();
