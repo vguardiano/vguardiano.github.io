@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="description" content="Protótipo navegável do Olimpo, o sistema do PETI 2027. Dados fictícios.">
+<title>Olimpo · protótipo 7</title>
+<script>
+/* Aplica o tema e o menu recolhido antes de desenhar, para a tela não piscar. */
+(function () {
+  var t = null, r = null;
+  try { t = localStorage.getItem('tema'); r = localStorage.getItem('menuRecolhido'); } catch (e) { t = null; }
+  if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro';
+  document.documentElement.dataset.tema = t;
+  if (r === '1') document.documentElement.classList.add('menu-recolhido');
+})();
+</script>
+<link rel="icon" href="tema/logo-nes.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/tema-nes.css">
+<link rel="stylesheet" href="css/sistema.css">
+<link rel="stylesheet" href="css/gestao.css">
+<link rel="stylesheet" href="css/prototipo.css">
+</head>
+<body>
+<a class="pular" href="#conteudo" onclick="event.preventDefault();var c=document.getElementById('conteudo');if(c){c.tabIndex=-1;c.focus();}">Pular para o conteúdo</a>
+<div id="demo"></div>
+<div id="app"></div>
+<dialog id="dlg" aria-labelledby="dlg-t"></dialog>
+<div id="avisos" class="avisos" role="status" aria-live="polite"></div>
+<noscript><p style="padding:24px">Este protótipo precisa de JavaScript ligado no navegador.</p></noscript>
+<script src="js/dados.js"></script>
+<script src="js/nucleo.js"></script>
+<script src="js/dados-extra.js"></script>
+<script src="js/telas-comum.js"></script>
+<script src="js/telas-aluno.js"></script>
+<script src="js/telas-avaliacoes.js"></script>
+<script src="js/telas-ensino.js"></script>
+<script src="js/telas-coord.js"></script>
+<script src="js/telas-admin.js"></script>
+<script src="js/telas-contato.js"></script>
+<script src="js/mapa.js"></script>
+<script>carregar(); desenhar();</script>
+</body>
+</html>
