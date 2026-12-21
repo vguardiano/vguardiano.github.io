@@ -126,10 +126,18 @@
 .abas::-webkit-scrollbar { display: none; }
 @media (min-width: 700px) { .abas:not(.abas-par) { flex-wrap: wrap; overflow-x: visible; } }
 
-/* Menu recolhido: o botão de abrir continua no alto (o sistema.css escondia a barra toda). */
+/* Menu recolhido: só o logo no alto; ao passar o mouse (ou focar), ele vira o ícone de expandir e o clique abre o menu. */
 @media (min-width: 1024px) {
-  .menu-recolhido #sidebar .barra-topo { display: flex !important; flex-direction: column; align-items: center; gap: var(--e-3); }
+  .menu-recolhido #sidebar .barra-topo { display: flex !important; position: relative; justify-content: center; }
   .menu-recolhido #sidebar .barra-marca span { display: none; }
-  .menu-recolhido #sidebar .barra-botao { display: inline-flex; }
+  .menu-recolhido #sidebar .barra-botao { position: absolute; inset: 0; margin: auto; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; background: color-mix(in oklab, var(--marca-barra-texto) 16%, transparent); opacity: 0; }
+  .menu-recolhido #sidebar .barra-topo:hover .barra-botao, .menu-recolhido #sidebar .barra-botao:focus-visible { opacity: 1; }
+  .menu-recolhido #sidebar .barra-topo:hover .barra-marca img, .menu-recolhido #sidebar .barra-topo:focus-within .barra-marca img { opacity: 0; }
 }
 @media (min-width: 1024px) { html.menu-recolhido #sidebar { width: 64px !important; min-width: 64px; flex: none; } }
+
+/* Lista de itens: uma lista contínua. Todas as linhas com o mesmo respiro, para o texto ficar
+   no meio da faixa do hover (inclusive a primeira e a última), e sem cantos arredondados. */
+.lista-itens > li, .lista-itens > li:first-child, .lista-itens > li:last-child { padding-block: var(--e-4); }
+.lista-itens > li, .lista-itens > li.clicavel { border-radius: 0; }
+.lista-itens > li:last-child { border-bottom: 0; }

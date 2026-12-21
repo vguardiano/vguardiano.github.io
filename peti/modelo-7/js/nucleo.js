@@ -654,6 +654,26 @@ function aplicarTema(t) {
   try { localStorage.setItem('tema', t); } catch (e) { console.warn('Não deu para guardar o tema.', e); }
 }
 ACOES.tema = () => { aplicarTema(temaAtual() === 'escuro' ? 'claro' : 'escuro'); desenhar(); };
+/* Menu recolhido: ao passar o mouse (ou focar) num ícone, uma caixa à direita diz o que ele é. */
+(() => {
+  let dica = null;
+  const esconder = () => { if (dica) dica.hidden = true; };
+  const mostrar = alvo => {
+    if (!document.documentElement.classList.contains('menu-recolhido')) return esconder();
+    const el = alvo.closest('#sidebar [data-nome], #sidebar .barra-botao');
+    if (!el) return esconder();
+    const nome = el.dataset.nome || 'Abrir o menu';
+    if (!dica) { dica = document.createElement('div'); dica.className = 'menu-dica'; dica.setAttribute('role', 'presentation'); document.body.appendChild(dica); }
+    dica.textContent = nome; dica.hidden = false;
+    const r = el.getBoundingClientRect();
+    dica.style.left = `${r.right + 10}px`; dica.style.top = `${r.top + r.height / 2}px`;
+  };
+  document.addEventListener('mouseover', e => mostrar(e.target));
+  document.addEventListener('focusin', e => mostrar(e.target));
+  document.addEventListener('mouseout', e => { if (!e.relatedTarget || !e.relatedTarget.closest || !e.relatedTarget.closest('#sidebar')) esconder(); });
+  document.addEventListener('focusout', esconder);
+  document.addEventListener('click', esconder);
+})();
 ACOES.recolher = () => { document.documentElement.classList.toggle('menu-recolhido'); try { localStorage.setItem('menuRecolhido', document.documentElement.classList.contains('menu-recolhido') ? '1' : '0'); } catch (e) { console.warn(e); } };
 ACOES.menu = (d, b) => { const m = $('#sidebar'); m.classList.toggle('aberto'); b.setAttribute('aria-expanded', m.classList.contains('aberto')); };
 ACOES.sair = async () => { if (await confirmar('Sair do Olimpo?', 'Você volta para a tela de entrada.', 'Sair')) { S.sessao = null; salvar(); ir('#/entrar'); } };
